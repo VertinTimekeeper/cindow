@@ -116,9 +116,12 @@ model Video {
   commentCount  Int @default(0)
   danmakuCount  Int @default(0)
 
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  publishedAt DateTime? @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  // 媒体版本号：同一路径的内容变化（换源、重转码、重生成封面）时 +1，
+  // 旧签名因载荷变化立即失效，不必等 TTL。新视频从 0 开始。
+  mediaVersion Int       @default(0) @map("media_version")
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt  DateTime? @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
   sources    VideoSource[]
   tags       VideoTag[]

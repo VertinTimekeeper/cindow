@@ -88,20 +88,19 @@ async function serve(
   }
 
   // 媒体流只认短时 HMAC 签名：缺 expires/sig、签名不匹配或过期一律 403。
-  // 签名载荷为 videoId:expires:media_version，其中 videoId 取路径第一段。
+  // 签名载荷为 videoId:expires:media_version，版本号取自 Video.media_version 列。
+  // 先做无 DB 的廉价拒绝，避免未签名请求也能触发一次查询。
   const requestUrl = new URL(request.url);
-  const authFailure = verifyMediaSignature(
-    requestUrl.pathname,
-    requestUrl.searchParams.get("expires"),
-    requestUrl.searchParams.get("sig"),
-  );
-  if (authFailure) return forbidden(authFailure);
+  const expiresRaw = requestUrl.searchParams.get("expires");
+  const sigRaw = requestUrl.searchParams.get("sig");
+  if (!expiresRaw || !sigRaw) return forbidden("INVALID");
 
   // 隐藏、软删、转码未完成的视频对媒体层就是不存在，返回 404 且 no-store。
   // 上传目录就是 video.id；种子数据沿用 seed-01 这类目录名，因此按 URL 前缀反查。
   const mediaKey = segments[0];
   if (!mediaKey) return notFound();
 
+  let mediaVersion = "0";
   // 头像目录不属于任何一条视频，按「文件名 = userId」反查账号，注销用户一律 404
   if (mediaKey === "avatars") {
     const owner = await prisma.user.findFirst({
@@ -119,12 +118,16 @@ async function serve(
           { sources: { some: { url: { contains: prefix } } } },
         ],
       },
-      select: { status: true, isHidden: true, isDeleted: true },
+      select: { status: true, isHidden: true, isDeleted: true, mediaVersion: true },
     });
     if (!video || video.isHidden || video.isDeleted || video.status !== "published") {
       return notFound();
     }
+    mediaVersion = String(video.mediaVersion);
   }
+
+  const authFailure = verifyMediaSignature(requestUrl.pathname, expiresRaw, sigRaw, mediaVersion);
+  if (authFailure) return forbidden(authFailure);
 
   let info;
   try {

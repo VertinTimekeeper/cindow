@@ -48,7 +48,9 @@ export async function GET(req: Request) {
   return ok(
     {
       total,
-      items: page.map((row) => ({ ...toVideoCard(row.video), savedAt: row.createdAt })),
+      items: await Promise.all(
+        page.map(async (row) => ({ ...(await toVideoCard(row.video)), savedAt: row.createdAt })),
+      ),
       nextCursor: hasMore && last ? encodeActionCursor(last.createdAt, last.video.id) : null,
     },
     { headers: { "Cache-Control": "no-store" } },

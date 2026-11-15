@@ -74,11 +74,13 @@ export async function GET(req: Request) {
   return ok(
     {
       total,
-      items: page.map((row) => ({
-        ...toVideoCard(row.video),
-        progressSec: row.progressSec,
-        watchedAt: row.updatedAt,
-      })),
+      items: await Promise.all(
+        page.map(async (row) => ({
+          ...(await toVideoCard(row.video)),
+          progressSec: row.progressSec,
+          watchedAt: row.updatedAt,
+        })),
+      ),
       nextCursor: hasMore && last ? encodeActionCursor(last.updatedAt, last.video.id) : null,
     },
     { headers: { "Cache-Control": "no-store" } },
@@ -142,12 +144,14 @@ async function listUnfinished(
 
   return {
     total: countRows[0]?.count ?? 0,
-    items: slice.flatMap((row) => {
-      const video = byId.get(row.videoId);
-      return video
-        ? [{ ...toVideoCard(video), progressSec: row.progressSec, watchedAt: row.updatedAt }]
-        : [];
-    }),
+    items: await Promise.all(
+      slice.flatMap((row) => {
+        const video = byId.get(row.videoId);
+        return video
+          ? [toVideoCard(video).then((card) => ({ ...card, progressSec: row.progressSec, watchedAt: row.updatedAt }))]
+          : [];
+      }),
+    ),
     nextCursor: hasMore && last ? encodeActionCursor(last.updatedAt, last.videoId) : null,
   };
 }
