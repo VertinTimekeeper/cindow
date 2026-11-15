@@ -17,7 +17,11 @@ datasource db {
 
 model User {
   id                 String    @id @default(cuid())
-  email              String    @unique
+  // 邮箱唯一性只在未注销账号之间生效（部分唯一索引），Prisma schema 无法表达 WHERE 条件，
+  // 因此这里不写 @unique；索引由迁移 20261115210000_account_lifecycle 手工创建，
+  // 20261116030000 起条件改为 lower(email)，A@x.com 与 a@x.com 不能再并存。
+  // 注销后同一邮箱可以再次建号，但已注销行仍保留原邮箱用于追责。
+  email              String
   username           String    @unique
   displayName        String
   passwordHash       String
@@ -38,24 +42,32 @@ model User {
   defaultQuality     String    @default("auto") @map("default_quality") // auto | 720p | 480p
   autoplayNext       Boolean   @default(true) @map("autoplay_next")
   danmakuEnabled     Boolean   @default(true) @map("danmaku_enabled")
+  // 硬币余额：投币时在同一事务里原子扣减，不允许扣成负数（见 src/lib/engagement.ts）
+  coinBalance        Int       @default(0) @map("coin_balance")
   // 账号软删：行与公开内容保留，身份转墓碑；私有子表由注销流程清空。
   // 列表与个人域接口必须过滤，避免已注销账号继续出现在关注/粉丝/作者位。
   isDeleted          Boolean   @default(false) @map("is_deleted")
   createdAt          DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
 
-  videos     Video[]
-  comments   Comment[]
-  danmaku    Danmaku[]
-  sessions   Session[]
-  likes      VideoLike[]
-  coins      Coin[]
-  favorites  Favorite[]
-  following  Follow[]       @relation("follower")
-  followers  Follow[]       @relation("following")
-  history    WatchHistory[]
-  watchLater WatchLater[]
-  reports    Report[]
+  videos                Video[]
+  comments              Comment[]
+  danmaku               Danmaku[]
+  sessions              Session[]
+  likes                 VideoLike[]
+  coins                 Coin[]
+  favorites             Favorite[]
+  following             Follow[]           @relation("follower")
+  followers             Follow[]           @relation("following")
+  history               WatchHistory[]
+  watchLater            WatchLater[]
+  reports               Report[]
+  // 通知：接收（recipient）与触发（actor）两条反向关系；账号行删除时通知随之级联清理
+  notificationsReceived Notification[]     @relation("NotificationRecipient")
+  notificationsSent     Notification[]     @relation("NotificationActor")
+  // 治理审计（操作者）与视频编辑历史（编辑者）；两者都允许在账号硬删后保留记录
+  auditLogs             AuditLog[]         @relation("AuditActor")
+  videoEdits            VideoEditHistory[] @relation("VideoEditHistoryEditor")
 }
 
 model Session {
@@ -90,28 +102,36 @@ model VideoTag {
   tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([videoId, tagId])
+  // 按标签筛列表走 (tagId, videoId) 反查；联合主键的顺序是 (videoId, tagId)，无法覆盖这个方向
+  @@index([tagId, videoId])
 }
 
 model Video {
-  id          String    @id @default(cuid())
-  authorId    String
-  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  title       String
-  description String    @default("")
-  coverUrl    String?
-  durationSec Int       @default(0)
-  // processing | published | rejected | draft
-  status      String    @default("processing")
+  id            String    @id @default(cuid())
+  authorId      String
+  author        User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title         String
+  description   String    @default("")
+  coverUrl      String?
+  durationSec   Int       @default(0)
+  // processing | published | rejected（审核未通过） | draft | failed（转码失败）
+  status        String    @default("processing")
   // public | unlisted | private
-  visibility  String    @default("public")
-  categoryId  String?
-  category    Category? @relation(fields: [categoryId], references: [id])
-  isOriginal  Boolean   @default(true)
+  visibility    String    @default("public")
+  categoryId    String?
+  category      Category? @relation(fields: [categoryId], references: [id])
+  isOriginal    Boolean   @default(true)
   // 管理员隐藏：只影响可见性，不动文件与转码状态
-  isHidden    Boolean   @default(false) @map("is_hidden")
+  isHidden      Boolean   @default(false) @map("is_hidden")
   // 软删除：行保留 30 天供审计，媒体路由对这类视频返回 404
-  isDeleted   Boolean   @default(false) @map("is_deleted")
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  isDeleted     Boolean   @default(false) @map("is_deleted")
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+  // 删除审计：谁删的（作者自助 / 管理员治理）与管理员填写的删除原因。
+  // 软删后行仍在，deletedBy/deletedByRole 让两种入口在数据层就可区分，不能只靠接口路径判断。
+  deletedBy     String?   @map("deleted_by")
+  // SELF | ADMIN
+  deletedByRole String?   @map("deleted_by_role")
+  deleteReason  String?   @map("delete_reason")
 
   viewCount     Int @default(0)
   likeCount     Int @default(0)
@@ -127,22 +147,27 @@ model Video {
   publishedAt  DateTime? @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
-  sources    VideoSource[]
-  tags       VideoTag[]
-  comments   Comment[]
-  danmaku    Danmaku[]
-  likes      VideoLike[]
-  coins      Coin[]
-  favorites  Favorite[]
-  history    WatchHistory[]
-  watchLater WatchLater[]
-  reports    Report[]
+  sources       VideoSource[]
+  tags          VideoTag[]
+  comments      Comment[]
+  danmaku       Danmaku[]
+  likes         VideoLike[]
+  coins         Coin[]
+  favorites     Favorite[]
+  history       WatchHistory[]
+  watchLater    WatchLater[]
+  reports       Report[]
+  transcodeJob  TranscodeJob?
+  notifications Notification[]
+  editHistory   VideoEditHistory[]
 
   // 游标分页固定按 (createdAt DESC, id DESC)，该唯一键即游标与索引
   @@unique([createdAt, id])
   @@index([status, publishedAt])
   @@index([categoryId])
   @@index([authorId])
+  // 30 天硬删任务按 (is_deleted, deleted_at) 扫，避免全表扫描
+  @@index([isDeleted, deletedAt])
 }
 
 // 一个视频的多个清晰度版本
@@ -161,28 +186,41 @@ model VideoSource {
 }
 
 model Comment {
-  id        String    @id @default(cuid())
-  videoId   String
-  video     Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parentId  String?
-  parent    Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Comment[] @relation("replies")
-  content   String
-  likeCount Int       @default(0)
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  deletedAt DateTime? @db.Timestamptz(3)
+  id            String    @id @default(cuid())
+  videoId       String
+  video         Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId      String?
+  parent        Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[] @relation("replies")
+  content       String
+  likeCount     Int       @default(0)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt     DateTime? @db.Timestamptz(3)
+  // 删除审计：仅作者本人或管理员可删，入口分开（/api/comments 与 /api/admin/comments）。
+  // 有子回复时保留 tombstone 行（content 改写为占位文案），没有回复时直接硬删。
+  deletedBy     String?   @map("deleted_by")
+  // SELF | ADMIN
+  deletedByRole String?   @map("deleted_by_role")
+
+  notifications Notification[]
 
   @@index([videoId, createdAt])
+  // 删评论前要数子回复、列表要按根取回复，两条查询都落在 parentId 上
+  @@index([parentId, createdAt])
 }
 
+// 弹幕：全站登录后才能看、才能发，所以 userId 必填（骨架期的可空游客弹幕已在
+// 20261115230000_danmaku 迁移里清理并收紧为 NOT NULL）。作者注销时随账号级联删除。
+// 发送频率限制不另建计数表：按 (userId, createdAt) 数最近 N 秒的弹幕行即可，
+// 多进程部署下也不会像内存计数那样各算各的。
 model Danmaku {
   id        String   @id @default(cuid())
   videoId   String
   video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   content   String
   timeSec   Float // 出现时间点（秒，可带小数）
   color     String   @default("#ffffff")
@@ -191,7 +229,10 @@ model Danmaku {
   fontSize  Int      @default(24)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
+  // 播放器按时间窗分段拉取，主查询固定落在 (videoId, timeSec)
   @@index([videoId, timeSec])
+  // 发送频率限制按人扫最近时间窗
+  @@index([userId, createdAt])
 }
 
 model VideoLike {
@@ -202,6 +243,8 @@ model VideoLike {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([userId, videoId])
+  // 视频详情页要读「谁点过赞」之外的聚合校验，按 videoId 反查需要独立索引
+  @@index([videoId])
 }
 
 model Coin {
@@ -214,6 +257,7 @@ model Coin {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([userId, videoId])
+  @@index([videoId])
 }
 
 model Favorite {
@@ -224,6 +268,8 @@ model Favorite {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([userId, videoId])
+  // 「我的收藏」按收藏时间倒序翻页；主键前缀只能定位用户，排序要另建索引
+  @@index([userId, createdAt])
 }
 
 model Follow {
@@ -234,6 +280,8 @@ model Follow {
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([followerId, followingId])
+  // 粉丝数与粉丝列表按 followingId 反查；主键顺序 (followerId, followingId) 覆盖不到这个方向
+  @@index([followingId])
 }
 
 // 服务端播放进度（跨设备续播）。MVP 阶段前端先用 localStorage，此表为第二期落库预留
@@ -246,6 +294,8 @@ model WatchHistory {
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
   @@id([userId, videoId])
+  // 观看历史按进度写入时间（updatedAt）倒序翻页；主键前缀不覆盖时间排序
+  @@index([userId, updatedAt])
 }
 
 // 稍后再看：用户主动加入的待看列表，按加入时间（createdAt）倒序展示
@@ -277,4 +327,185 @@ model Report {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([status, createdAt])
+}
+
+// 站内 RSS 订阅分区。只存订阅源与条目元数据：
+// 正文、视频文件、图片二进制一律不落库，封面只存地址，前端按地址直连或走本地媒体签名。
+// kind=rss 走网络抓取；kind=internal 表示站内自己的视频，由同步逻辑从 Video 表派生。
+model FeedSource {
+  id      String  @id @default(cuid())
+  // 订阅地址；internal 源用 internal://cindow 这种不可抓取的伪地址占位
+  url     String  @unique
+  title   String
+  siteUrl String? @map("site_url")
+  // rss | internal
+  kind    String  @default("rss")
+  // 归属分区；目前只有 rss 一个，留作后续拆分主题用
+  section String  @default("rss")
+
+  enabled       Boolean   @default(true)
+  // 抓取间隔（分钟）。实际下次抓取时间记在 nextFetchAt，失败退避会把它推后
+  fetchInterval Int       @default(30) @map("fetch_interval_min")
+  lastFetchedAt DateTime? @map("last_fetched_at") @db.Timestamptz(3)
+  // 最近一次失败原因；成功一次即清空。解析失败与网络失败都写这里，不静默吞掉
+  lastError     String?   @map("last_error")
+  failureCount  Int       @default(0) @map("failure_count")
+  nextFetchAt   DateTime? @map("next_fetch_at") @db.Timestamptz(3)
+
+  // 条件请求用：304 时只更新时间戳，不重写条目
+  etag         String?
+  lastModified String? @map("last_modified")
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  items FeedItem[]
+
+  @@index([enabled, nextFetchAt])
+}
+
+model FeedItem {
+  id       String     @id @default(cuid())
+  sourceId String     @map("source_id")
+  source   FeedSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  // 去重键：优先用源里的 guid/id，缺失时用原链接的 sha256；与 sourceId 联合唯一
+  guid        String
+  title       String
+  author      String?
+  // 纯文本摘要，已去除 HTML 标签；不存完整正文
+  summary     String?
+  // 封面地址：外站是绝对 URL，站内是 /media/... 原始路径（展示时再签名）
+  coverUrl    String?   @map("cover_url")
+  // 原站链接；站内源指向 /watch/<videoId>
+  link        String
+  durationSec Int       @default(0) @map("duration_sec")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([sourceId, guid])
+  @@index([publishedAt, id])
+}
+
+// 异步转码队列：分片合并完成后入队，worker 消费，请求不再等转码。
+// 一条视频一行；重试复用同一行，attempts 累加，不新建任务。
+model TranscodeJob {
+  id      String @id @default(cuid())
+  videoId String @unique @map("video_id")
+  video   Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  // pending | processing | done | failed
+  status    String  @default("pending")
+  // 0-100，按阶段推进；前端轮询展示用
+  progress  Int     @default(0)
+  attempts  Int     @default(0)
+  // 失败原因：最后一步的错误摘要，成功时清空
+  lastError String? @map("last_error")
+
+  // 处理中的心跳。worker 每 60 秒写一次；超过 10 分钟没更新即视为卡死
+  heartbeatAt   DateTime? @map("heartbeat_at") @db.Timestamptz(3)
+  // 最早可被领取的时间：失败退避与卡死回收都改这个字段
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+}
+
+// 站内通知：只记录「谁对谁做了什么」，文案由前端按 type + actor + 关联对象拼装，
+// 不在库里存渲染好的标题/正文（避免内容变化后文案与事实不一致）。
+// 目前只有三种：LIKE（被点赞）、COMMENT（被评论）、FOLLOW（被关注）。
+model Notification {
+  id String @id @default(cuid())
+
+  // 收通知的人（只能读自己的通知，接口一律按 recipient_id 过滤）
+  recipientId String @map("recipient_id")
+  recipient   User   @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  // 触发通知的人（自己对自己操作不产生通知，写入前在应用层拦掉）
+  actorId String @map("actor_id")
+  actor   User   @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  // LIKE | COMMENT | FOLLOW
+  type String
+
+  // 关联对象：LIKE 指向视频，COMMENT 指向评论（同时冗余视频方便跳转），FOLLOW 两者都为空。
+  // 硬删对象时置空外键，通知行保留；软删由读取侧判断后以 tombstone 展示。
+  videoId   String?  @map("video_id")
+  video     Video?   @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  commentId String?  @map("comment_id")
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+
+  // 时间窗去重键：type:recipient:actor:object:时间桶。
+  // 同一触发者、同一类型、同一对象在同窗口内的重复操作由唯一键直接吃掉，
+  // 不依赖先查后写，并发下也只会落一行。
+  dedupeKey String @unique @map("dedupe_key")
+
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  // 游标分页固定 (createdAt DESC, id DESC)
+  @@unique([createdAt, id])
+  // 列表按人倒序取；未读数按 (recipient, read_at) 数
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
+}
+
+// 治理动作审计：建号 / 改密 / 重置 MFA / 下架这类需要追责的操作。
+// 这块原先只写在 storage/audit/admin-actions.jsonl（见 src/lib/audit.ts），JSONL 无法按
+// 操作者、对象、动作检索，也没有行级约束；落到表里后由 src/lib/audit.ts 改写写入实现。
+// 与 VideoEditHistory 分工：这里记「谁对谁做了什么治理动作」，那边记「稿件内容版本」，
+// 同一次修改只落一处，不重复记录。
+model AuditLog {
+  id String @id @default(cuid())
+
+  // USER_CREATE | PASSWORD_RESET | MFA_RESET | VIDEO_HIDE | VIDEO_RESTORE ...
+  action String
+  // api | cli（站内接口 / 服务器本地脚本）
+  source String
+
+  // 操作者：账号行被硬删后置空，审计记录本身保留
+  actorId    String? @map("actor_id")
+  actor      User?   @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  // 操作者用户名快照：改名或注销后仍能按当时的身份检索
+  actorLabel String  @map("actor_label")
+
+  // 操作对象：user | video | comment；targetId 不设外键，对象被硬删后审计仍可读
+  targetType  String  @map("target_type")
+  targetId    String  @map("target_id")
+  // 对象的可读标识快照（用户名 / 稿件标题）
+  targetLabel String? @map("target_label")
+
+  reason String
+  // 附加信息：变更前后值、撤销的会话数等，不参与检索
+  detail Json?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+// 视频元数据编辑历史：每次编辑落一行「编辑后的快照」，用于还原标题 / 简介 / 可见性。
+// 只保留最近 5 次由写入侧在插入后按 (videoId, createdAt) 删除更早的行，表本身不设上限。
+model VideoEditHistory {
+  id       String  @id @default(cuid())
+  videoId  String  @map("video_id")
+  video    Video   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  // 编辑者：账号硬删后置空，历史仍保留
+  editorId String? @map("editor_id")
+  editor   User?   @relation("VideoEditHistoryEditor", fields: [editorId], references: [id], onDelete: SetNull)
+
+  title       String
+  description String
+  visibility  String
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // 取某条视频最近 N 次编辑：按视频定位、按时间倒序
+  @@index([videoId, createdAt])
 }

@@ -1,292 +1,606 @@
 /**
- * 种子数据：一份可浏览的演示内容（6 个视频、弹幕、评论、标签）
- * 运行：npm run db:seed   （需先 npm run db:push）
+ * 种子数据：一套能演示完整站点的数据（43 条已发布视频 + 2 条未发布稿件 + 社交数据）
+ *
+ * 运行：npm run setup（= migrate deploy + generate + 生成示例媒体 + 本脚本）
+ *
+ * 幂等策略（重复执行不新增重复行）：
+ * - User / Category 走唯一键 username / slug 的 upsert；
+ * - Tag 走唯一键 name 的 upsert，VideoTag 走 (videoId, tagId) 复合主键；
+ * - Video 没有业务唯一列，因此新行用稳定 id（seedvid-<slug>），旧种子留下的行按
+ *   「作者 + 标题」认领，避免同一标题出现两条；
+ * - VideoSource 走 (videoId, label)，弹幕按 (videoId, timeSec, content)、评论按
+ *   (videoId, userId, parentId, content) 查重后再插入（Comment / Danmaku 没有唯一键）；
+ * - 点赞 / 投币 / 收藏 / 关注 / 稍后再看 / 观看历史全部走复合主键 upsert。
+ *
+ * 媒体：不生成任何二进制。已发布稿件轮换复用 scripts/make-sample-media.sh 产出的
+ * seed-01..seed-06 目录；未发布稿件不挂封面与视频源，避免媒体路由按前缀反查到它们。
  */
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
+import {
+  BASE_COIN_BALANCE,
+  CATEGORIES,
+  CATEGORY_COMMENTS,
+  DANMAKU_BY_CATEGORY,
+  DANMAKU_TIMES,
+  DEMO_COIN_VIDEO_SLUGS,
+  DEMO_FOLLOWING,
+  DEMO_PASSWORD,
+  EXTRA_FOLLOWS,
+  GENERAL_COMMENTS,
+  LEGACY_DANMAKU,
+  SEED_USERS,
+  SEED_VIDEOS,
+  TOMBSTONE_ROOT,
+  TOMBSTONE_VIDEO_SLUG,
+  type SeedComment,
+  type SeedVideo,
+} from "./seed-data";
 
 const prisma = new PrismaClient();
 
-const DEMO_PASSWORD = "cindow1234";
+const HOUR = 3600 * 1000;
+const NOW = Date.now();
 
-type SeedVideo = {
-  slug: string;
-  title: string;
-  description: string;
-  category: string;
-  tags: string[];
-  author: string;
-  durationSec: number;
-  views: number;
-};
+/** make-sample-media.sh 固定产出的 6 个目录；新稿件按顺序轮换复用 */
+const MEDIA_BASES = ["seed-01", "seed-02", "seed-03", "seed-04", "seed-05", "seed-06"];
 
-const VIDEOS: SeedVideo[] = [
-  {
-    slug: "seed-01",
-    title: "把出租屋的两平米阳台改成能坐下来的小花园",
-    description:
-      "预算 800 块，三个月时间。记录从量尺寸、搭架子到第一朵花开的全过程。附上踩过的坑：防水、承重和朝向。",
-    category: "生活",
-    tags: ["改造", "vlog", "租房"],
-    author: "lin",
-    durationSec: 14,
-    views: 12840,
-  },
-  {
-    slug: "seed-02",
-    title: "为什么雨后的空气闻起来不一样？",
-    description: "从放线菌到土臭素，聊聊那股「雨后味道」到底从哪来，以及鼻子为什么对它这么敏感。",
-    category: "知识",
-    tags: ["科普", "化学", "自然"],
-    author: "mo",
-    durationSec: 11,
-    views: 9342,
-  },
-  {
-    slug: "seed-03",
-    title: "用 200 行代码写一个能用的命令行待办",
-    description: "不装框架、不引依赖，只用标准库。适合刚学完语法、想找个真实小项目练手的人。",
-    category: "科技",
-    tags: ["编程", "入门", "命令行"],
-    author: "kai",
-    durationSec: 16,
-    views: 24517,
-  },
-  {
-    slug: "seed-04",
-    title: "手冲咖啡：水温、研磨度、时间到底哪个先调",
-    description: "同一支豆子冲 12 杯，只改一个变量，用味道差异说明参数之间的先后顺序。",
-    category: "生活",
-    tags: ["咖啡", "教程"],
-    author: "lin",
-    durationSec: 9,
-    views: 5321,
-  },
-  {
-    slug: "seed-05",
-    title: "合成器入门：一切从一条正弦波开始",
-    description: "不用任何乐理，先听正弦波，再叠泛音、加包络，最后你会得到一个很像样的音色。",
-    category: "音乐",
-    tags: ["音乐制作", "合成器", "入门"],
-    author: "mo",
-    durationSec: 13,
-    views: 7810,
-  },
-  {
-    slug: "seed-06",
-    title: "十分钟动画分镜练习：一个动作拆成八格",
-    description: "拿一个日常动作做拆解，重点不是画得好看，而是让观众看懂力量往哪走。",
-    category: "动画",
-    tags: ["动画", "分镜", "练习"],
-    author: "demo",
-    durationSec: 10,
-    views: 3268,
-  },
-];
+/** 与 src/lib/comments.ts 的 COMMENT_TOMBSTONE_TEXT 保持一致（那边导入了 Prisma 单例，种子不直接引用） */
+const TOMBSTONE_TEXT = "该评论已删除";
 
-const CATEGORIES = [
-  { name: "动画", slug: "animation", sort: 1 },
-  { name: "知识", slug: "knowledge", sort: 2 },
-  { name: "生活", slug: "life", sort: 3 },
-  { name: "音乐", slug: "music", sort: 4 },
-  { name: "科技", slug: "tech", sort: 5 },
-  { name: "游戏", slug: "game", sort: 6 },
-];
+/** 观看历史里「已完成」用 100% 进度，未完成用这几档比例（都低于 95% 的完成阈值） */
+const UNFINISHED_RATIOS = [0.12, 0.25, 0.38, 0.52, 0.66, 0.8];
 
-const USERS = [
-  { username: "demo", displayName: "演示账号", email: "demo@cindow.local", bio: "骨架工程的默认账号" },
-  { username: "lin", displayName: "林与", email: "lin@cindow.local", bio: "拍生活，也拍失败的生活" },
-  { username: "mo", displayName: "莫名", email: "mo@cindow.local", bio: "科普 / 声音" },
-  { username: "kai", displayName: "Kai", email: "kai@cindow.local", bio: "写代码，偶尔讲给别人听" },
-];
+const AUTHORS = SEED_USERS.map((user) => user.username);
 
-const DANMAKU: Record<string, Array<[number, string, string?]>> = {
-  "seed-01": [
-    [1.2, "这个架子是自己焊的吗"],
-    [2.6, "防水用的什么材料呀"],
-    [4.1, "朝北的阳台能种什么", "#9fd8d0"],
-    [5.8, "前面这段加速太真实了"],
-    [7.2, "求架子链接"],
-    [8.5, "已经跟着改了，感谢"],
-    [10.1, "预算控制得真好"],
-    [12.4, "等一个第二年开花"],
-  ],
-  "seed-02": [
-    [1.0, "土臭素！我记住这个词了"],
-    [3.2, "所以是细菌的味道？"],
-    [4.9, "难怪下雨前也会闻到", "#f0d8b0"],
-    [6.4, "鼻子敏感这段有意思"],
-    [8.0, "求参考文献"],
-    [9.6, "讲得比课本清楚"],
-  ],
-  "seed-03": [
-    [0.8, "标准库党狂喜"],
-    [2.4, "能换成 Rust 吗"],
-    [3.9, "200 行有点猛"],
-    [5.5, "这个参数解析写得好干净"],
-    [7.1, "收藏了，周末跟着敲"],
-    [8.8, "有没有仓库地址"],
-    [10.2, "命令行配色是哪个主题"],
-    [11.6, "讲得真细"],
-    [13.0, "已 star"],
-  ],
-  "seed-04": [
-    [1.1, "先调研磨度，亲测"],
-    [3.0, "水温 92 度会不会太高"],
-    [4.6, "这个对比实验太费豆子了哈哈"],
-    [6.2, "终于有人讲顺序了"],
-    [7.8, "求器具清单", "#e0d090"],
-  ],
-  "seed-05": [
-    [0.9, "正弦波真的很好听"],
-    [2.5, "泛音叠起来瞬间像样了"],
-    [4.0, "包络是灵魂"],
-    [5.7, "求推荐免费合成器"],
-    [7.4, "这个音色能用到曲子里"],
-    [9.1, "想起大学信号课"],
-    [10.8, "已保存"],
-  ],
-  "seed-06": [
-    [1.3, "八格拆解刚好"],
-    [3.1, "力量方向这段讲透了"],
-    [4.8, "自己画总是画不清楚"],
-    [6.5, "可以出个续集吗"],
-    [8.2, "收藏练起来了"],
-  ],
-};
+/** 种子账号的数据库 id；在 main 里填充，供评论/弹幕/互动等写入函数共用 */
+const userIds: Record<string, string> = {};
 
-const COMMENT_POOL = [
-  { content: "这个思路很清晰，先收藏，回头照着做一遍。", replies: ["做完了可以回来交流下差异", "同收藏，先码住"] },
-  { content: "求更新下一期，最好把中间省略的部分也讲一下。", replies: ["+1，尤其是第二步"] },
-  { content: "看完了，比预期讲得细。感谢。", replies: [] },
-  { content: "有个疑问：如果条件不一样，这套方法还成立吗？", replies: ["条件变了结论会变，我下期会补一个反例"] },
-];
+function videoId(slug: string): string {
+  // 稳定业务键：不是自增 id，重复执行始终落到同一行
+  return `seedvid-${slug}`;
+}
+
+function tagSlug(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, "-");
+}
+
+function hoursAgo(hours: number): Date {
+  return new Date(NOW - hours * HOUR);
+}
+
+/**
+ * 演示数据的时间不能落在未来。
+ * 最早的稿件只有 1 小时前发布，而评论按「发布 + 45 分钟」、弹幕按「发布 + 20 分钟」递增，
+ * 不夹的话会写出 createdAt 在未来的行（种子库与开发库都实测到过）。
+ */
+function notInFuture(date: Date): Date {
+  return new Date(Math.min(date.getTime(), NOW - 60_000));
+}
+
+function userAt(offset: number): string {
+  return AUTHORS[offset % AUTHORS.length];
+}
 
 async function main() {
-  const existing = await prisma.user.count();
-  if (existing > 0) {
-    console.log("数据库已有数据，跳过种子写入。需要重置请执行：npx prisma db push --force-reset && npm run db:seed");
-    return;
-  }
-
   const passwordHash = await hashPassword(DEMO_PASSWORD);
-  const users: Record<string, string> = {};
-  for (const u of USERS) {
-    const created = await prisma.user.create({
-      data: { ...u, passwordHash, role: u.username === "demo" ? "admin" : "creator" },
-    });
-    users[u.username] = created.id;
-  }
 
-  const categories: Record<string, string> = {};
-  for (const c of CATEGORIES) {
-    const created = await prisma.category.create({ data: c });
-    categories[c.name] = created.id;
-  }
-
-  const now = Date.now();
-  let index = 0;
-
-  for (const v of VIDEOS) {
-    const authorId = users[v.author];
-    const base = `/media/${v.slug}`;
-    const publishedAt = new Date(now - index * 8 * 3600 * 1000);
-
-    const video = await prisma.video.create({
-      data: {
-        authorId,
-        title: v.title,
-        description: v.description,
-        coverUrl: `${base}/cover.jpg`,
-        durationSec: v.durationSec,
-        status: "published",
-        visibility: "public",
-        categoryId: categories[v.category] ?? null,
-        viewCount: v.views,
-        publishedAt,
-        createdAt: publishedAt,
-        sources: {
-          create: [
-            { label: "720p", width: 1280, height: 720, bitrate: 900, url: `${base}/clip-720.mp4` },
-            { label: "480p", width: 854, height: 480, bitrate: 450, url: `${base}/clip-480.mp4` },
-          ],
-        },
-        tags: {
-          create: v.tags.map((name) => ({
-            tag: {
-              connectOrCreate: {
-                where: { name },
-                create: { name, slug: name.toLowerCase().replace(/\s+/g, "-") },
-              },
-            },
-          })),
-        },
+  // ---------- 用户 ----------
+  for (const user of SEED_USERS) {
+    const row = await prisma.user.upsert({
+      where: { username: user.username },
+      create: {
+        username: user.username,
+        email: user.email,
+        displayName: user.displayName,
+        bio: user.bio,
+        role: user.role,
+        passwordHash,
+        coinBalance: BASE_COIN_BALANCE,
       },
+      // 密码每次按常量重算：种子账号始终能用 demo@cindow.local / cindow1234 登录。
+      // 头像保持原值（界面对空头像有字母回退，种子不下载任何图片）。
+      update: {
+        displayName: user.displayName,
+        bio: user.bio,
+        role: user.role,
+        passwordHash,
+      },
+      select: { id: true },
     });
+    userIds[user.username] = row.id;
+  }
 
-    const lines = DANMAKU[v.slug] ?? [];
-    for (const [timeSec, content, color] of lines) {
-      await prisma.danmaku.create({
-        data: {
-          videoId: video.id,
-          userId: users[Math.random() > 0.5 ? "lin" : "mo"],
-          content,
-          timeSec,
-          color: color ?? "#ffffff",
-        },
+  // ---------- 分区 ----------
+  const categoryIds: Record<string, string> = {};
+  for (const category of CATEGORIES) {
+    const row = await prisma.category.upsert({
+      where: { slug: category.slug },
+      create: category,
+      update: { name: category.name, sort: category.sort },
+      select: { id: true },
+    });
+    categoryIds[category.slug] = row.id;
+  }
+
+  // ---------- 标签 ----------
+  const tagIds: Record<string, string> = {};
+  async function ensureTag(name: string): Promise<string> {
+    const cached = tagIds[name];
+    if (cached) return cached;
+    const row = await prisma.tag.upsert({
+      where: { name },
+      create: { name, slug: tagSlug(name) },
+      // 旧种子用中文 slug 建过同名标签，更新为空，避免把已有 slug 改掉影响已收藏的筛选链接
+      update: {},
+      select: { id: true },
+    });
+    tagIds[name] = row.id;
+    return row.id;
+  }
+
+  // ---------- 视频 ----------
+  type PublishedVideo = { id: string; slug: string; author: string; durationSec: number };
+  const published: PublishedVideo[] = [];
+
+  for (const [index, spec] of SEED_VIDEOS.entries()) {
+    const isPublished = (spec.status ?? "published") === "published";
+    const authorId = userIds[spec.author];
+    // 旧种子没有 slug 列，只能按「作者 + 标题」认领；认领不到才用稳定 id 新建。
+    const legacy = await prisma.video.findFirst({
+      where: { authorId, title: spec.title },
+      select: { id: true },
+    });
+    const id = legacy?.id ?? videoId(spec.slug);
+    const mediaBase = MEDIA_BASES[index % MEDIA_BASES.length];
+    const publishedAt = hoursAgo(spec.hoursAgo);
+
+    const data = {
+      authorId,
+      title: spec.title,
+      description: spec.description,
+      coverUrl: isPublished ? `/media/${mediaBase}/poster.webp` : null,
+      durationSec: spec.durationSec,
+      status: spec.status ?? "published",
+      visibility: spec.visibility ?? "public",
+      categoryId: categoryIds[spec.category] ?? null,
+      isOriginal: true,
+      viewCount: spec.views,
+      publishedAt: spec.status === "draft" ? null : publishedAt,
+      createdAt: publishedAt,
+    };
+
+    // createdAt / publishedAt 只在首次建行时写入。重复执行时若跟着 NOW 一起更新，
+    // 评论与弹幕（按发布时间的偏移生成）会留在旧时间点上，出现「评论早于视频发布」。
+    const row = await prisma.video.upsert({
+      where: { id },
+      create: { id, ...data },
+      update: { ...data, createdAt: undefined, publishedAt: undefined },
+      select: { createdAt: true, publishedAt: true },
+    });
+    // 评论与弹幕统一以库里实际保存的发布时间为锚点，保证重复执行结果稳定
+    const anchor = row.publishedAt ?? row.createdAt;
+
+    for (const name of spec.tags) {
+      const tagId = await ensureTag(name);
+      await prisma.videoTag.upsert({
+        where: { videoId_tagId: { videoId: id, tagId } },
+        create: { videoId: id, tagId },
+        update: {},
       });
     }
 
-    // 每条视频 2 条主评论，其中一条带回复
-    for (let i = 0; i < 2; i += 1) {
-      const c = COMMENT_POOL[(index + i) % COMMENT_POOL.length];
-      const root = await prisma.comment.create({
-        data: {
-          videoId: video.id,
-          userId: users[USERS[(index + i + 1) % USERS.length].username],
-          content: c.content,
-          createdAt: new Date(publishedAt.getTime() + (i + 1) * 1800 * 1000),
-        },
-      });
-      for (const reply of c.replies) {
-        await prisma.comment.create({
-          data: {
-            videoId: video.id,
-            userId: authorId,
-            parentId: root.id,
-            content: reply,
-            createdAt: new Date(root.createdAt.getTime() + 600 * 1000),
-          },
+    if (isPublished) {
+      for (const source of [
+        { label: "720p", width: 1280, height: 720, bitrate: 900 },
+        { label: "480p", width: 854, height: 480, bitrate: 450 },
+      ]) {
+        const url = `/media/${mediaBase}/clip-${source.label === "720p" ? "720" : "480"}.mp4`;
+        await prisma.videoSource.upsert({
+          where: { videoId_label: { videoId: id, label: source.label } },
+          create: { videoId: id, ...source, url },
+          update: { ...source, url },
         });
       }
+
+      await seedDanmaku(id, spec, index, anchor);
+      await seedComments(id, spec, index, anchor);
+
+      published.push({ id, slug: spec.slug, author: spec.author, durationSec: spec.durationSec });
     }
-
-    const commentCount = await prisma.comment.count({ where: { videoId: video.id } });
-    await prisma.video.update({
-      where: { id: video.id },
-      data: {
-        danmakuCount: lines.length,
-        commentCount,
-        likeCount: Math.round(v.views * 0.06),
-        coinCount: Math.round(v.views * 0.01),
-        favoriteCount: Math.round(v.views * 0.03),
-      },
-    });
-
-    index += 1;
   }
 
-  // 互相关注，方便看「关注」相关的界面预留
-  await prisma.follow.createMany({
-    data: [
-      { followerId: users.demo, followingId: users.lin },
-      { followerId: users.demo, followingId: users.mo },
-      { followerId: users.kai, followingId: users.demo },
-    ],
+  // ---------- 互动 ----------
+  await seedEngagement(published, userIds);
+
+  // ---------- 计数回填 ----------
+  // 必须放在互动写入之后：点赞/投币/收藏都是后面才落的行，先算会把计数写成 0。
+  await syncCounters(published);
+
+  // ---------- 统计输出 ----------
+  await report(published);
+}
+
+/** 把展示计数回填成与真实行数一致：列表里有什么，卡片上就显示多少 */
+async function syncCounters(published: Array<{ id: string }>) {
+  for (const video of published) {
+    const [likeCount, coinCount, favoriteCount, danmakuCount, commentCount] = await Promise.all([
+      prisma.videoLike.count({ where: { videoId: video.id } }),
+      prisma.coin.count({ where: { videoId: video.id } }),
+      prisma.favorite.count({ where: { videoId: video.id } }),
+      prisma.danmaku.count({ where: { videoId: video.id } }),
+      // 计数口径与删除逻辑一致：tombstone 也计入删除后的减量，所以只数未删的行
+      prisma.comment.count({ where: { videoId: video.id, deletedAt: null } }),
+    ]);
+    await prisma.video.update({
+      where: { id: video.id },
+      data: { likeCount, coinCount, favoriteCount, danmakuCount, commentCount },
+    });
+  }
+}
+
+/** 弹幕：旧稿沿用旧种子文案（按时间点 + 内容查重，不会叠两条一样的），新稿按分区取 */
+async function seedDanmaku(
+  videoIdValue: string,
+  spec: SeedVideo,
+  index: number,
+  publishedAt: Date,
+) {
+  const legacyLines = LEGACY_DANMAKU[spec.slug];
+  const lines: Array<[number, string, string?]> = legacyLines
+    ? legacyLines
+    : (DANMAKU_BY_CATEGORY[spec.category] ?? []).map((text, i) => [
+        DANMAKU_TIMES[i] ?? (i + 1) * 4,
+        text,
+      ]);
+
+  // 旧种子给所有稿件套同一组时间点，短视频（如 12 秒的 animation-05）会留下越界弹幕：
+  // 播放器按时间窗拉取时它们永远不在任何窗口内，等于死数据。先清掉越界行，再按实际时长裁剪。
+  await prisma.danmaku.deleteMany({
+    where: { videoId: videoIdValue, timeSec: { gt: spec.durationSec } },
+  });
+  const maxTime = Math.max(spec.durationSec - 0.1, 0.1);
+
+  const existing = await prisma.danmaku.findMany({
+    where: { videoId: videoIdValue },
+    select: { timeSec: true, content: true },
+  });
+  const seen = new Set(existing.map((row) => `${row.timeSec}|${row.content}`));
+
+  for (const [lineIndex, line] of lines.entries()) {
+    const [rawTime, content, color] = line;
+    const timeSec = Math.min(rawTime, maxTime);
+    if (seen.has(`${timeSec}|${content}`)) continue;
+    await prisma.danmaku.create({
+      data: {
+        videoId: videoIdValue,
+        // Danmaku.userId 自 20261115230000_danmaku 起必填（不允许游客弹幕）
+        userId: userIds[userAt(index + lineIndex)],
+        content,
+        timeSec,
+        color: color ?? "#ffffff",
+        createdAt: notInFuture(
+          new Date(publishedAt.getTime() + (lineIndex + 1) * 20 * 60 * 1000),
+        ),
+      },
+    });
+  }
+}
+
+/** 评论：每条视频 3 条根评论（2 条分区池 + 1 条通用池），部分带子回复；指定视频额外留一条 tombstone */
+async function seedComments(
+  videoIdValue: string,
+  spec: SeedVideo,
+  index: number,
+  publishedAt: Date,
+) {
+  const pool = CATEGORY_COMMENTS[spec.category] ?? [];
+  const roots: SeedComment[] = [];
+  if (pool.length > 0) {
+    roots.push(pool[index % pool.length], pool[(index + 1) % pool.length]);
+  }
+  roots.push(GENERAL_COMMENTS[index % GENERAL_COMMENTS.length]);
+
+  const existing = await prisma.comment.findMany({
+    where: { videoId: videoIdValue },
+    select: { id: true, userId: true, content: true, parentId: true, createdAt: true, deletedAt: true },
+  });
+  // 业务键：同一视频、同一人、同一父评论、同一内容视为同一行
+  const byKey = new Map(
+    existing.map((row) => [
+      `${row.userId}\u0000${row.parentId ?? ""}\u0000${row.content}`,
+      row,
+    ]),
+  );
+
+  async function ensureComment(opts: {
+    userId: string;
+    content: string;
+    parentId: string | null;
+    createdAt: Date;
+    deleted?: { by: string; role: string };
+  }): Promise<string> {
+    const key = `${opts.userId}\u0000${opts.parentId ?? ""}\u0000${opts.content}`;
+    const hit = byKey.get(key);
+    if (hit) {
+      // 旧种子把评论写到过未来（发布仅 1 小时前的稿件 + 45 分钟偏移）。
+      // 命中已有行时把时间校准到本次计算值，重复执行结果稳定，也不会出现「评论早于视频」。
+      if (hit.createdAt.getTime() !== opts.createdAt.getTime()) {
+        await prisma.comment.update({
+          where: { id: hit.id },
+          data: {
+            createdAt: opts.createdAt,
+            ...(hit.deletedAt ? { deletedAt: opts.createdAt } : {}),
+          },
+        });
+        hit.createdAt = opts.createdAt;
+        if (hit.deletedAt) hit.deletedAt = opts.createdAt;
+      }
+      return hit.id;
+    }
+    const created = await prisma.comment.create({
+      data: {
+        videoId: videoIdValue,
+        userId: opts.userId,
+        content: opts.content,
+        parentId: opts.parentId,
+        createdAt: opts.createdAt,
+        deletedAt: opts.deleted ? opts.createdAt : null,
+        deletedBy: opts.deleted?.by ?? null,
+        deletedByRole: opts.deleted?.role ?? null,
+      },
+      select: { id: true, createdAt: true, deletedAt: true },
+    });
+    byKey.set(key, {
+      id: created.id,
+      userId: opts.userId,
+      content: opts.content,
+      parentId: opts.parentId,
+      createdAt: created.createdAt,
+      deletedAt: created.deletedAt,
+    });
+    return created.id;
+  }
+
+  for (const [rootIndex, root] of roots.entries()) {
+    const rootUser = userAt(index + rootIndex + 1);
+    const createdAt = notInFuture(
+      new Date(publishedAt.getTime() + (rootIndex + 1) * 45 * 60 * 1000),
+    );
+    const rootId = await ensureComment({
+      userId: userIds[rootUser],
+      content: root.content,
+      parentId: null,
+      createdAt,
+    });
+    for (const [replyIndex, reply] of root.replies.entries()) {
+      await ensureComment({
+        // 回复里混入作者本人和另一位用户，和真实评论区一样有来有回
+        userId: userIds[replyIndex === 0 ? spec.author : userAt(index + replyIndex + 4)],
+        content: reply,
+        parentId: rootId,
+        createdAt: notInFuture(new Date(createdAt.getTime() + (replyIndex + 1) * 12 * 60 * 1000)),
+      });
+    }
+  }
+
+  if (spec.slug === TOMBSTONE_VIDEO_SLUG) {
+    // 有子回复的根评论被删：保留占位行 + 子回复，验证 listVideoComments 的 tombstone 分支
+    const createdAt = notInFuture(new Date(publishedAt.getTime() + 30 * 60 * 1000));
+    const tombstoneId = await ensureComment({
+      userId: userIds.mo,
+      content: TOMBSTONE_TEXT,
+      parentId: null,
+      createdAt,
+      deleted: { by: userIds.demo, role: "ADMIN" },
+    });
+    for (const [replyIndex, reply] of TOMBSTONE_ROOT.replies.entries()) {
+      await ensureComment({
+        userId: userIds[replyIndex === 0 ? spec.author : "lin"],
+        content: reply,
+        parentId: tombstoneId,
+        createdAt: notInFuture(new Date(createdAt.getTime() + (replyIndex + 1) * 9 * 60 * 1000)),
+      });
+    }
+  }
+}
+
+/** 关注、点赞、投币、收藏、稍后再看、观看历史：数量克制，但都跨得过列表第一页 */
+async function seedEngagement(
+  published: Array<{ id: string; slug: string; author: string; durationSec: number }>,
+  userIds: Record<string, string>,
+) {
+  // 关注
+  const followPairs = [
+    ...DEMO_FOLLOWING.map((following) => ({ follower: "demo", following })),
+    ...EXTRA_FOLLOWS,
+  ];
+  for (const [index, pair] of followPairs.entries()) {
+    const followerId = userIds[pair.follower];
+    const followingId = userIds[pair.following];
+    if (!followerId || !followingId || followerId === followingId) continue;
+    const createdAt = new Date(NOW - (index + 1) * 2 * 24 * HOUR);
+    await prisma.follow.upsert({
+      where: { followerId_followingId: { followerId, followingId } },
+      create: { followerId, followingId, createdAt },
+      update: { createdAt },
+    });
+  }
+
+  // 不看自己的稿件：演示账号的个人库只放别人的内容，避免「自己的视频也在历史里」的怪现象
+  const others = published.filter((video) => video.author !== "demo");
+
+  // 点赞：演示账号 30 条，其余每条视频再由 2 位作者之外的账号点赞
+  for (const [index, video] of others.slice(0, 30).entries()) {
+    await prisma.videoLike.upsert({
+      where: { userId_videoId: { userId: userIds.demo, videoId: video.id } },
+      create: { userId: userIds.demo, videoId: video.id, createdAt: new Date(NOW - (index + 1) * HOUR) },
+      update: {},
+    });
+  }
+  for (const [index, video] of published.entries()) {
+    const candidates = AUTHORS.filter((name) => name !== video.author);
+    const picks = [candidates[index % candidates.length], candidates[(index + 3) % candidates.length]];
+    for (const [pickIndex, username] of picks.entries()) {
+      await prisma.videoLike.upsert({
+        where: { userId_videoId: { userId: userIds[username], videoId: video.id } },
+        create: {
+          userId: userIds[username],
+          videoId: video.id,
+          createdAt: new Date(NOW - (index + pickIndex + 1) * 2 * HOUR),
+        },
+        update: {},
+      });
+    }
+  }
+
+  // 投币：演示账号固定 8 条（余额随之扣减），其余每三条视频再收一枚
+  for (const [index, slug] of DEMO_COIN_VIDEO_SLUGS.entries()) {
+    const video = published.find((item) => item.slug === slug);
+    if (!video) continue;
+    await prisma.coin.upsert({
+      where: { userId_videoId: { userId: userIds.demo, videoId: video.id } },
+      create: { userId: userIds.demo, videoId: video.id, amount: 1, createdAt: new Date(NOW - (index + 1) * 4 * HOUR) },
+      update: { amount: 1 },
+    });
+  }
+  for (const [index, video] of published.entries()) {
+    if (index % 3 !== 0) continue;
+    const candidates = AUTHORS.filter((name) => name !== video.author);
+    const username = candidates[(index + 2) % candidates.length];
+    await prisma.coin.upsert({
+      where: { userId_videoId: { userId: userIds[username], videoId: video.id } },
+      create: { userId: userIds[username], videoId: video.id, amount: 1, createdAt: new Date(NOW - (index + 2) * 5 * HOUR) },
+      update: { amount: 1 },
+    });
+  }
+
+  // 收藏：演示账号 26 条（个人库每页 24，能翻到第二页）
+  for (const [index, video] of others.slice(0, 26).entries()) {
+    await prisma.favorite.upsert({
+      where: { userId_videoId: { userId: userIds.demo, videoId: video.id } },
+      create: { userId: userIds.demo, videoId: video.id, createdAt: new Date(NOW - (index + 1) * 6 * HOUR) },
+      update: {},
+    });
+  }
+  for (const [index, video] of published.entries()) {
+    if (index % 4 !== 0) continue;
+    const candidates = AUTHORS.filter((name) => name !== video.author);
+    const username = candidates[(index + 5) % candidates.length];
+    await prisma.favorite.upsert({
+      where: { userId_videoId: { userId: userIds[username], videoId: video.id } },
+      create: { userId: userIds[username], videoId: video.id, createdAt: new Date(NOW - (index + 3) * 7 * HOUR) },
+      update: {},
+    });
+  }
+
+  // 稍后再看：22 条（每页 20，第二页只剩 2 条，正好验证翻页边界）
+  for (const [index, video] of others.slice(1, 23).entries()) {
+    const createdAt = new Date(NOW - (index + 1) * 5 * HOUR);
+    await prisma.watchLater.upsert({
+      where: { userId_videoId: { userId: userIds.demo, videoId: video.id } },
+      create: { userId: userIds.demo, videoId: video.id, createdAt },
+      update: { createdAt },
+    });
+  }
+
+  // 观看历史：33 条（每页 30），前 12 条已完成、其余未完成，updatedAt 逐条递减
+  for (const [index, video] of others.slice(0, 33).entries()) {
+    const finished = index < 12;
+    const progressSec = finished
+      ? Math.max(1, video.durationSec)
+      : Math.max(1, Math.floor(video.durationSec * UNFINISHED_RATIOS[index % UNFINISHED_RATIOS.length]));
+    const updatedAt = new Date(NOW - (index + 1) * 3 * HOUR);
+    await prisma.watchHistory.upsert({
+      where: { userId_videoId: { userId: userIds.demo, videoId: video.id } },
+      create: { userId: userIds.demo, videoId: video.id, progressSec, updatedAt },
+      update: { progressSec, updatedAt },
+    });
+  }
+
+  // 硬币余额 = 初始额度 - 种子里已经投出的硬币，保证「投币」交互还有余额可用
+  for (const user of SEED_USERS) {
+    const spent = await prisma.coin.count({ where: { userId: userIds[user.username] } });
+    await prisma.user.update({
+      where: { id: userIds[user.username] },
+      data: { coinBalance: Math.max(0, BASE_COIN_BALANCE - spent) },
+    });
+  }
+}
+
+/** 打印各表行数与前端各页能看到多少条，方便核对；不写任何文件 */
+async function report(published: Array<{ id: string; slug: string; author: string }>) {
+  const visibility = {
+    status: "published",
+    visibility: "public",
+    isHidden: false,
+    isDeleted: false,
+  } as const;
+
+  const [
+    userCount,
+    categoryCount,
+    tagCount,
+    videoCount,
+    sourceCount,
+    danmakuCount,
+    commentCount,
+    followCount,
+    likeCount,
+    coinCount,
+    favoriteCount,
+    watchLaterCount,
+    historyCount,
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.category.count(),
+    prisma.tag.count(),
+    prisma.video.count(),
+    prisma.videoSource.count(),
+    prisma.danmaku.count(),
+    prisma.comment.count(),
+    prisma.follow.count(),
+    prisma.videoLike.count(),
+    prisma.coin.count(),
+    prisma.favorite.count(),
+    prisma.watchLater.count(),
+    prisma.watchHistory.count(),
+  ]);
+
+  const feedTotal = await prisma.video.count({ where: visibility });
+  const byCategory = await prisma.category.findMany({
+    orderBy: { sort: "asc" },
+    select: { name: true, slug: true, _count: { select: { videos: { where: visibility } } } },
   });
 
-  console.log(`种子数据完成：${USERS.length} 个用户 / ${VIDEOS.length} 个视频`);
-  console.log(`演示账号：demo@cindow.local  密码：${DEMO_PASSWORD}`);
+  const demo = await prisma.user.findUniqueOrThrow({
+    where: { username: "demo" },
+    select: { id: true, coinBalance: true },
+  });
+  const [favorites, watchLater, history] = await Promise.all([
+    prisma.favorite.count({ where: { userId: demo.id } }),
+    prisma.watchLater.count({ where: { userId: demo.id } }),
+    prisma.watchHistory.count({ where: { userId: demo.id } }),
+  ]);
+
+  console.log("种子数据完成（重复执行不会新增重复行）");
+  console.log(
+    `  行数：用户 ${userCount} / 分区 ${categoryCount} / 标签 ${tagCount} / 视频 ${videoCount}（已发布可见 ${feedTotal}）`,
+  );
+  console.log(
+    `       视频源 ${sourceCount} / 弹幕 ${danmakuCount} / 评论 ${commentCount} / 关注 ${followCount}`,
+  );
+  console.log(
+    `       点赞 ${likeCount} / 投币 ${coinCount} / 收藏 ${favoriteCount} / 稍后再看 ${watchLaterCount} / 观看历史 ${historyCount}`,
+  );
+  console.log(
+    `  分区：${byCategory.map((c) => `${c.name} ${c._count.videos}`).join(" / ")}`,
+  );
+  console.log(
+    `  首页首屏 12 条（共 ${feedTotal} 条可加载）；分区页每页 12；我的库：收藏 ${favorites} / 稍后再看 ${watchLater} / 历史 ${history}`,
+  );
+  console.log(`  演示账号：demo@cindow.local / ${DEMO_PASSWORD}（剩余硬币 ${demo.coinBalance}）`);
+  console.log(`  种子稿件：${published.length} 条已发布，其中 ${published.filter((v) => v.author === "demo").length} 条属于演示账号`);
 }
 
 main()
