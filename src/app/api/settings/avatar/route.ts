@@ -7,6 +7,7 @@ import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { MEDIA_ROOT, ensureDir } from "@/lib/media";
 import { signedAvatarUrl } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -40,7 +41,7 @@ function sniffImage(buf: Buffer): string | null {
  * 所以同一个人反复换头像不会堆文件；URL 带 userId，浏览器缓存可控。
  * 头像和封面一样走 `/media` 路由，因此对外返回的是签名后的地址，库里只存未签名的路径。
  */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -95,3 +96,5 @@ export async function POST(req: Request) {
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export const POST = withRouteLog("/api/settings/avatar", handlePOST);

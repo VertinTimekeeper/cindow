@@ -36,6 +36,7 @@ export async function POST(req: Request) {
       displayName: true,
       avatarUrl: true,
       role: true,
+      isDeleted: true,
       totpEnabled: true,
       totpSecret: true,
       recoveryCodeHashes: true,
@@ -43,6 +44,11 @@ export async function POST(req: Request) {
       mfaLockedUntil: true,
     },
   });
+  // 挑战签发后账号可能刚被注销：不能再为已注销账号创建会话
+  if (user?.isDeleted) {
+    await clearChallenge();
+    return apiError(401, "ACCOUNT_DELETED", "该账号已注销，无法登录");
+  }
   if (!user || !user.totpEnabled || !user.totpSecret) {
     await clearChallenge();
     return apiError(409, "MFA_NOT_ENABLED", "该账号未开启两步验证，请重新登录");

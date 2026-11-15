@@ -10,6 +10,7 @@ import {
   pageLimit,
   toVideoCard,
 } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -17,7 +18,7 @@ export const runtime = "nodejs";
  * 我的收藏。排序按「收藏时间」倒序 —— 这是设计稿 3.7 明确的例外，
  * 个人库按用户动作时间排，不按视频发布时间。
  */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -60,3 +61,5 @@ export async function GET(req: Request) {
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export const GET = withRouteLog("/api/library/favorites", handleGET);

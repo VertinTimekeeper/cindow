@@ -7,6 +7,7 @@ import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { MEDIA_ROOT, ensureDir } from "@/lib/media";
 import { mediaKeyFromPath } from "@/lib/media-sign";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -44,7 +45,7 @@ function sniffImage(buf: Buffer): string | null {
  * 作者上传自定义封面。沿用媒体目录约定：文件落在该视频已有的 /media/{mediaKey}/ 下，
  * 生成 poster.webp（1280×720）与 thumb.webp（480×270），只更新 coverUrl。
  */
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   let user;
   try {
     user = await requireUser();
@@ -126,3 +127,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   return ok({ video: { id, coverUrl } }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withRouteLog("/api/videos/[id]/cover", handlePOST);

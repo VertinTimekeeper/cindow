@@ -11,6 +11,7 @@ import {
   pageLimit,
   toVideoCard,
 } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -23,7 +24,7 @@ type HistoryRow = { videoId: string; progressSec: number; updatedAt: Date };
  * 观看历史。排序按进度写入时间（updatedAt）倒序 —— 个人库按用户动作时间的例外。
  * 台账口径：跨设备冲突取 updated_at 较新者，后写覆盖；这里不做最大值合并。
  */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -160,7 +161,7 @@ async function listUnfinished(
  * 移除单条（?videoId=）或清空（?all=1）。
  * 清空必须显式带 all=1：避免前端漏参数时把整份历史误删。
  */
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -183,3 +184,6 @@ export async function DELETE(req: Request) {
   await prisma.watchHistory.deleteMany({ where: { userId: viewer.id, videoId: videoId! } });
   return ok({ cleared: false }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withRouteLog("/api/library/history", handleGET);
+export const DELETE = withRouteLog("/api/library/history", handleDELETE);

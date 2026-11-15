@@ -5,10 +5,11 @@ import { pipeline } from "node:stream/promises";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { apiError, fromPrismaError } from "@/lib/errors";
-import { notifyVideoCompleted } from "@/lib/events/notify";
 import { ok, readJson, str } from "@/lib/http";
 import { MEDIA_ROOT, probeDurationMs } from "@/lib/media";
-import { buildDerivatives } from "@/server/media/derive";
+import { MAX_VIDEO_DURATION_MS, MAX_VIDEO_DURATION_SEC } from "@/server/media/limits";
+import { enqueueTranscode } from "@/server/media/transcodeQueue";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 export const maxDuration = 600;
@@ -49,7 +50,7 @@ async function verifyChunks(dir: string, totalChunks: number, fileSize: number) 
   return sum === fileSize;
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let user;
   try {
     user = await requireUser();
@@ -149,44 +150,35 @@ export async function POST(req: Request) {
       throw new Error(`合并后大小不一致: ${info.size} != ${fileSize}`);
     }
 
-    const durationSec = Math.max(1, Math.round((await probeDurationMs(originalPath)) / 1000));
-    const derived = await buildDerivatives({ mediaKey: video.id, dir, originalPath, durationSec });
+    // Route Handler 这一道时长闸：ffprobe 拿不到时长（没装 ffmpeg 等）时不拦，交给 worker 再查
+    const durationMs = await probeDurationMs(originalPath);
+    if (durationMs > MAX_VIDEO_DURATION_MS) {
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+      await rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+      // 时长超限是文件本身不符合要求（处理失败），不是审核结论，因此标 failed 而非 rejected
+      await prisma.video.update({ where: { id: video.id }, data: { status: "failed" } }).catch(() => {});
+      return apiError(
+        400,
+        "VIDEO_TOO_LONG",
+        `视频时长上限为 ${MAX_VIDEO_DURATION_SEC / 60} 分钟，该文件已拒绝并清理`,
+      );
+    }
 
-    const sources = [
-      {
-        label: "original",
-        width: 0,
-        height: 0,
-        bitrate: 0,
-        filesize: fileSize,
-        url: `/media/${video.id}/original.${ext}`,
-      },
-      ...derived.sources,
-    ].sort((a, b) => b.height - a.height);
-
-    const updated = await prisma.video.update({
-      where: { id: video.id },
-      data: {
-        status: "published",
-        publishedAt: new Date(),
-        durationSec,
-        coverUrl: derived.coverUrl,
-        sources: { create: sources },
-      },
-      select: { id: true, title: true, status: true },
-    });
-
+    // 合并落盘后立刻入队返回：转码交给 worker，请求不再等 ffmpeg
+    await enqueueTranscode(video.id);
     await rm(stagingDir, { recursive: true, force: true }).catch(() => {});
-    await notifyVideoCompleted(updated.id).catch((error) => {
-      console.error("[upload/complete] NOTIFY 失败", error);
-    });
 
-    return ok({ video: updated }, { status: 201 });
+    return ok(
+      { video: { id: video.id, status: "processing" }, job: { status: "pending" } },
+      { status: 201 },
+    );
   } catch (error) {
     console.error("[upload/complete] 处理失败", error);
     // 失败也清理分片：避免半成品长期占着 staging，且不允许重试同一 uploadId 反复合并
     await rm(stagingDir, { recursive: true, force: true }).catch(() => {});
-    await prisma.video.update({ where: { id: video.id }, data: { status: "rejected" } }).catch(() => {});
+    await prisma.video.update({ where: { id: video.id }, data: { status: "failed" } }).catch(() => {});
     return apiError(500, "INTERNAL_ERROR", "合并或转码失败，请重新上传");
   }
 }
+
+export const POST = withRouteLog("/api/upload/complete", handlePOST);

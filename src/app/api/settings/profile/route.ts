@@ -3,6 +3,7 @@ import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok, readJson } from "@/lib/http";
 import { signedAvatarUrl } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -37,7 +38,7 @@ function present(user: {
 }
 
 /** 账号设置·资料页读取 */
-export async function GET() {
+async function handleGET() {
   let viewer;
   try {
     viewer = await requireUser();
@@ -53,7 +54,7 @@ export async function GET() {
 }
 
 /** 只允许改昵称与简介；用户名、邮箱只读（设计稿 3.10） */
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -92,3 +93,6 @@ export async function PATCH(req: Request) {
 
   return ok({ user: present(user) }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withRouteLog("/api/settings/profile", handleGET);
+export const PATCH = withRouteLog("/api/settings/profile", handlePATCH);

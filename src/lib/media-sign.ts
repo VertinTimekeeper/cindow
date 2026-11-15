@@ -115,11 +115,19 @@ function safeEqual(expected: string, provided: string): boolean {
  * 为媒体路径生成签名 URL。路径不含查询串，参数顺序固定为 expires、sig。
  * 未配置密钥、路径不在 /media/{key}/ 下、或视频不存在时抛错，调用方不得回退到无签名 URL。
  */
-export async function signMediaUrl(input: string, expires: number = mediaExpiresAt()): Promise<string> {
+export async function signMediaUrl(
+  input: string,
+  expires: number = mediaExpiresAt(),
+  /**
+   * 已知 media_version 时直接传入，跳过 mediaVersionForPath 的按路径回查。
+   * 列表页一次查出整批稿件版本后批量签名，避免每条封面各打一次库（N+1）。
+   */
+  versionOverride?: string,
+): Promise<string> {
   const keys = loadKeys();
   if (!keys) throw new Error("MEDIA_SIGNING_KEY_MISSING");
   const pathname = canonicalMediaPath(input);
-  const version = await mediaVersionForPath(pathname);
+  const version = versionOverride ?? (await mediaVersionForPath(pathname));
   if (version === null) throw new Error("MEDIA_PATH_INVALID");
   const payload = signaturePayload(pathname, expires, version);
   if (!payload) throw new Error("MEDIA_PATH_INVALID");
@@ -143,12 +151,22 @@ export function trySignMediaUrl(input: string): string | null {
   }
 }
 
-/** 封面统一签 thumb 版本；签名失败返回 null */
-export async function signedThumbUrl(coverUrl: string | null): Promise<string | null> {
+/**
+ * 封面统一签 thumb 版本；签名失败返回 null。
+ * 传 mediaVersion 时不再按路径回查数据库，供列表批量签名使用。
+ */
+export async function signedThumbUrl(
+  coverUrl: string | null,
+  mediaVersion?: number,
+): Promise<string | null> {
   const target = thumbUrl(coverUrl) ?? coverUrl;
   if (!target) return null;
   try {
-    return await signMediaUrl(target);
+    return await signMediaUrl(
+      target,
+      mediaExpiresAt(),
+      mediaVersion === undefined ? undefined : String(mediaVersion),
+    );
   } catch {
     return null;
   }

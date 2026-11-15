@@ -24,7 +24,13 @@ export async function POST(req: Request) {
   if (!account || !password) return apiError(400, "INVALID_INPUT", "请填写账号和密码");
 
   const user = await prisma.user.findFirst({
-    where: { OR: [{ email: account }, { username: account }] },
+    // 已注销账号不能再登录；同一邮箱若已重新建号，会命中新的未注销行
+    // email 用不区分大小写比对：入库路径虽已统一转小写，但历史/手工写入的大写行
+    // 不应因此表现为「密码不对」
+    where: {
+      isDeleted: false,
+      OR: [{ email: { equals: account, mode: "insensitive" } }, { username: account }],
+    },
   });
 
   // 用户不存在也走一次等价的 scrypt，响应耗时与「密码错误」一致，避免按时间差枚举账号。

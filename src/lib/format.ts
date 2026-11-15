@@ -13,6 +13,12 @@ export function formatDuration(sec: number): string {
   return `${m}:${String(rest).padStart(2, "0")}`;
 }
 
+/** feed/related 用缩略图，播放器海报才用 poster.webp */
+export function thumbUrl(coverUrl: string | null): string | null {
+  if (!coverUrl) return null;
+  return coverUrl.replace(/\/poster\.webp$/, "/thumb.webp");
+}
+
 export function timeAgo(date: Date | string): string {
   const t = typeof date === "string" ? new Date(date) : date;
   const diff = Date.now() - t.getTime();

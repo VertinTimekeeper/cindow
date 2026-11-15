@@ -6,18 +6,59 @@ import { prisma } from "@/lib/db";
 import { MEDIA_ROOT } from "@/lib/media";
 import { verifyMediaSignature } from "@/lib/media-sign";
 
-const VIDEO_CACHE_CONTROL = "private, max-age=14400, no-transform";
-// 封面路径固定（poster.webp / thumb.webp），换图后 URL 不变，必须回源用 ETag/Last-Modified 验证，
-// 否则浏览器会继续用最长 4 小时的旧图。no-cache 允许缓存但每次使用前必须 revalidate。
-const IMAGE_CACHE_CONTROL = "private, no-cache, no-transform";
+// 流式读取依赖 node:fs 的 createReadStream，必须固定在 Node 运行时，不能下放到 Edge
+export const runtime = "nodejs";
+
+// 带签名的媒体流：允许浏览器落盘，但每次使用前必须回源校验。
+// 若给 max-age，签名过期/下架后浏览器仍能播放缓存片段（台账 §3 登记的矛盾），
+// 所以视频、音频、字幕统一 no-cache，只有能靠 URL 变化区分版本的小文件才给 max-age。
+const STREAM_CACHE_CONTROL = "private, no-cache, no-transform";
+// 封面 URL 的签名包含 media_version，换图后签名变化 → URL 变化 → 缓存键变化，
+// 因此可以给较长 max-age；但实际值会被签名剩余寿命截断（见 cacheControlFor）。
+const COVER_MAX_AGE_SECONDS = 86_400;
 const NO_STORE = "no-store";
 const IMAGE_EXTENSIONS = new Set([".webp", ".jpg", ".jpeg", ".png"]);
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".m4a": "audio/mp4",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".vtt": "text/vtt",
+};
 
 function etagMatches(header: string, etag: string): boolean {
   return header
     .split(",")
     .map((item) => item.trim())
     .some((item) => item === "*" || item === etag || item === `W/${etag}`);
+}
+
+/**
+ * Next 的 route handler 出口会把 Web Response 上的 content-length 一律删掉
+ * （它假设 body 可能被 fetch 透明解压），HEAD 因此拿不到资源长度。
+ * 我们的正文是自己控制的本地文件，长度精确，所以只给 HEAD 补一个 Node 仍能识别的键名；
+ * HEAD 不写正文，不存在与压缩/分块冲突的 framing 风险。
+ */
+function withHeadLength(response: Response, length: number): Response {
+  const headers = response.headers;
+  const proxied = new Proxy(headers, {
+    get(target, property) {
+      if (property === "forEach") {
+        return (callback: (value: string, key: string, parent: Headers) => void, thisArg?: unknown) => {
+          target.forEach(callback, thisArg);
+          callback(String(length), "Content-Length", target);
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  Object.defineProperty(response, "headers", { value: proxied, configurable: true });
+  return response;
 }
 
 function notModified(etag: string, lastModified: string, cacheControl: string) {
@@ -53,21 +94,71 @@ function rangeNotSatisfiable(size: number) {
     status: 416,
     headers: {
       "Content-Range": `bytes */${size}`,
+      "Accept-Ranges": "bytes",
       "Cache-Control": NO_STORE,
     },
   });
 }
 
-const CONTENT_TYPES: Record<string, string> = {
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".m4a": "audio/mp4",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".vtt": "text/vtt",
-};
+/**
+ * 图片按签名剩余寿命给 max-age：签名只对被签的那一段时间有效，
+ * 缓存时间超过它就会拿到一个「已过期但仍被浏览器直接复用」的资源。
+ */
+function cacheControlFor(ext: string, expiresSec: number): string {
+  if (!IMAGE_EXTENSIONS.has(ext)) return STREAM_CACHE_CONTROL;
+  const remaining = Math.max(0, expiresSec - Math.floor(Date.now() / 1000));
+  return `private, max-age=${Math.min(COVER_MAX_AGE_SECONDS, remaining)}, no-transform`;
+}
+
+type RangeResult = { start: number; end: number } | "unsatisfiable" | null;
+
+/**
+ * 只支持单段范围。
+ * - 语法不合法、或多段范围（bytes=0-1,4-5）：返回 null，按 RFC 忽略 Range 回 200 整文件，
+ *   不报错，播放器至少还能整段拉取。
+ * - 语法合法但落在文件外（start >= size、-0、倒序）：返回 "unsatisfiable"，回 416。
+ */
+function parseSingleRange(rangeHeader: string, size: number): RangeResult {
+  if (rangeHeader.includes(",")) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!match) return null;
+
+  const [, startRaw, endRaw] = match;
+  // 形如 bytes=- 既没有起点也没有终点，语法无效，忽略 Range
+  if (!startRaw && !endRaw) return null;
+
+  let start: number;
+  let end: number;
+  if (!startRaw) {
+    // bytes=-N：最后 N 字节
+    const suffix = Number(endRaw);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return "unsatisfiable";
+    if (size === 0) return "unsatisfiable";
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(startRaw);
+    end = endRaw ? Number(endRaw) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return "unsatisfiable";
+    if (start >= size || start > end) return "unsatisfiable";
+    end = Math.min(end, size - 1);
+  }
+
+  return { start, end };
+}
+
+/**
+ * If-Range 只接受强校验器：ETag 必须完全一致；HTTP-date 允许在资源未改动时继续返回 206。
+ * 弱 ETag 或无法解析的值一律视为不匹配，回退 200 全量（安全方向，不会拼出错误的片段）。
+ */
+function ifRangeAllows(value: string, etag: string, mtimeMs: number): boolean {
+  const validator = value.trim();
+  if (validator.startsWith("W/")) return false;
+  if (validator.startsWith('"')) return validator === etag;
+  const date = Date.parse(validator);
+  if (!Number.isFinite(date)) return false;
+  return Math.floor(mtimeMs / 1000) * 1000 <= date;
+}
 
 /**
  * 本地媒体文件服务，支持 HTTP Range，浏览器才能拖动进度条。
@@ -129,6 +220,7 @@ async function serve(
   const authFailure = verifyMediaSignature(requestUrl.pathname, expiresRaw, sigRaw, mediaVersion);
   if (authFailure) return forbidden(authFailure);
 
+  // 文件不存在（含目录、断链）一律 404，不能把 stat 的异常漏成 500
   let info;
   try {
     info = await stat(filePath);
@@ -139,11 +231,13 @@ async function serve(
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";
-  const cacheControl = IMAGE_EXTENSIONS.has(ext) ? IMAGE_CACHE_CONTROL : VIDEO_CACHE_CONTROL;
+  const cacheControl = cacheControlFor(ext, Number(expiresRaw));
+  // 强 ETag：size + mtime，换源/换封面后必然变化
   const etag = `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
   const lastModified = new Date(Math.floor(info.mtimeMs / 1000) * 1000).toUTCString();
 
-  // 条件请求：换封面后 mtime/size 变化 → ETag 变化 → 200 新内容；未变化 → 304 省流量。
+  // 条件请求：If-None-Match 优先于 If-Modified-Since；
+  // 命中就 304，不返回正文，也不带 Content-Length。
   const ifNoneMatch = request.headers.get("if-none-match");
   if (ifNoneMatch) {
     if (etagMatches(ifNoneMatch, etag)) return notModified(etag, lastModified, cacheControl);
@@ -159,37 +253,17 @@ async function serve(
 
   const range = request.headers.get("range");
   const ifRange = request.headers.get("if-range");
-  // If-Range 不匹配（含日期形式）时按 RFC 回 200 全量，不返回 206
-  const rangeAllowed = !ifRange || ifRange === etag;
+  const rangeAllowed = !ifRange || ifRangeAllows(ifRange, etag, info.mtimeMs);
 
-  if (range && rangeAllowed && !range.includes(",")) {
-    const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-    if (match) {
-      const [, startRaw, endRaw] = match;
-      if (!startRaw && !endRaw) return rangeNotSatisfiable(info.size);
-
-      let start: number;
-      let end: number;
-      if (!startRaw) {
-        // bytes=-N：最后 N 字节
-        const suffix = Number(endRaw);
-        if (!Number.isSafeInteger(suffix) || suffix <= 0) return rangeNotSatisfiable(info.size);
-        start = Math.max(0, info.size - suffix);
-        end = info.size - 1;
-      } else {
-        start = Number(startRaw);
-        end = endRaw ? Number(endRaw) : info.size - 1;
-        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
-          return rangeNotSatisfiable(info.size);
-        }
-        if (start >= info.size || start > end) return rangeNotSatisfiable(info.size);
-        end = Math.min(end, info.size - 1);
-      }
-
+  if (range && rangeAllowed) {
+    const parsed = parseSingleRange(range, info.size);
+    if (parsed === "unsatisfiable") return rangeNotSatisfiable(info.size);
+    if (parsed) {
+      const { start, end } = parsed;
       const body = withBody
         ? (Readable.toWeb(createReadStream(filePath, { start, end })) as ReadableStream)
         : null;
-      return new Response(body, {
+      const response = new Response(body, {
         status: 206,
         headers: {
           "Content-Type": contentType,
@@ -201,11 +275,14 @@ async function serve(
           "Last-Modified": lastModified,
         },
       });
+      return withBody ? response : withHeadLength(response, end - start + 1);
     }
   }
 
+  // 未带 Range、Range 被忽略（多段/语法错）或 If-Range 不匹配：整文件 200
   const body = withBody ? (Readable.toWeb(createReadStream(filePath)) as ReadableStream) : null;
-  return new Response(body, {
+  const response = new Response(body, {
+    status: 200,
     headers: {
       "Content-Type": contentType,
       "Content-Length": String(info.size),
@@ -215,12 +292,14 @@ async function serve(
       "Last-Modified": lastModified,
     },
   });
+  return withBody ? response : withHeadLength(response, info.size);
 }
 
 export async function GET(request: Request, ctx: { params: Promise<{ path: string[] }> }) {
   return serve(request, ctx, true);
 }
 
+// HEAD 与 GET 走同一套鉴权/范围计算，只是不读文件、不返回正文
 export async function HEAD(request: Request, ctx: { params: Promise<{ path: string[] }> }) {
   return serve(request, ctx, false);
 }

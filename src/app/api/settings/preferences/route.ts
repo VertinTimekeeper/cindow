@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok, readJson } from "@/lib/http";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ const PREF_SELECT = {
 } as const;
 
 /** 账号设置·偏好读取 */
-export async function GET() {
+async function handleGET() {
   let viewer;
   try {
     viewer = await requireUser();
@@ -30,7 +31,7 @@ export async function GET() {
 }
 
 /** 只接受白名单字段；未知字段忽略，类型不符直接 400 */
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -68,3 +69,6 @@ export async function PATCH(req: Request) {
   const prefs = await prisma.user.update({ where: { id: viewer.id }, data, select: PREF_SELECT });
   return ok({ preferences: prefs }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withRouteLog("/api/settings/preferences", handleGET);
+export const PATCH = withRouteLog("/api/settings/preferences", handlePATCH);

@@ -4,6 +4,7 @@ import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { issuePendingSecret } from "@/lib/mfa";
 import { generateTotpSecret, otpauthUrl } from "@/lib/totp";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
  * 绑定第一步：生成密钥，写进 10 分钟有效的签名 cookie（不落库），
  * 同时返回 otpauth 链接。密钥明文只在这里返回一次，之后要用户自己扫进验证器。
  */
-export async function POST() {
+async function handlePOST() {
   let viewer;
   try {
     viewer = await requireUser();
@@ -39,3 +40,5 @@ export async function POST() {
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export const POST = withRouteLog("/api/settings/mfa/setup", handlePOST);

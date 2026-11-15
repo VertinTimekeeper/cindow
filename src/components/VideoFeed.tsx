@@ -1,35 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FeedItem, FeedResult } from "@/lib/queries";
 import { VideoCard } from "./VideoCard";
+import { CARD_GRID, VideoCardSkeleton } from "./ui/Skeleton";
+import { EmptyState } from "./ui/EmptyState";
+import { FeedRefresher } from "./feed/feed-refresher";
 
 type Props = {
   initial: FeedResult;
-  query?: Record<string, string | undefined>;
+  /** 列表查询条件；同名参数用数组表示（如多选标签 tag=a&tag=b） */
+  query?: Record<string, string | string[] | undefined>;
   emptyTitle?: string;
   emptyHint?: string;
+  /** 空态里的操作出口，例如「清除筛选」 */
+  emptyAction?: ReactNode;
 };
 
-const GRID = "grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+const GRID = CARD_GRID;
 
-export function VideoFeed({ initial, query, emptyTitle = "这里还没有内容", emptyHint }: Props) {
+export function VideoFeed({ initial, query, emptyTitle = "这里还没有内容", emptyHint, emptyAction }: Props) {
   const [items, setItems] = useState<FeedItem[]>(initial.items);
   const [cursor, setCursor] = useState<string | null>(initial.nextCursor);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  /** 每次服务端下发的首屏换代 +1，用来丢弃换筛选条件后回来的过期分页 */
+  const generationRef = useRef(0);
 
   // 查询条件固定成字符串，避免每次渲染都触发新的请求
   const baseQuery = useMemo(() => {
     const params = new URLSearchParams();
     Object.entries(query ?? {}).forEach(([k, v]) => {
-      if (v) params.set(k, v);
+      if (Array.isArray(v)) v.forEach((item) => item && params.append(k, item));
+      else if (v) params.set(k, v);
     });
     return params.toString();
   }, [query]);
 
   const loadMore = useCallback(async () => {
     if (!cursor || status === "loading") return;
+    const generation = generationRef.current;
     setStatus("loading");
     try {
       const params = new URLSearchParams(baseQuery);
@@ -37,13 +47,25 @@ export function VideoFeed({ initial, query, emptyTitle = "这里还没有内容"
       const res = await fetch(`/api/videos?${params.toString()}`);
       if (!res.ok) throw new Error("feed request failed");
       const data = (await res.json()) as FeedResult;
+      // 筛选条件已换过：这批分页属于上一组条件，直接丢掉
+      if (generation !== generationRef.current) return;
       setItems((prev) => [...prev, ...data.items]);
       setCursor(data.nextCursor);
       setStatus("idle");
     } catch {
+      if (generation !== generationRef.current) return;
       setStatus("error");
     }
   }, [baseQuery, cursor, status]);
+
+  // router.refresh() 或换筛选条件后服务端会送来新的 initial，用它整页替换：
+  // 列表与游标一起重置，绝不会带着旧条件的游标继续翻
+  useEffect(() => {
+    generationRef.current += 1;
+    setItems(initial.items);
+    setCursor(initial.nextCursor);
+    setStatus("idle");
+  }, [initial]);
 
   // 触底预加载：哨兵进入视口下方 400px 即请求下一页
   useEffect(() => {
@@ -62,33 +84,38 @@ export function VideoFeed({ initial, query, emptyTitle = "这里还没有内容"
 
   if (items.length === 0) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-surface/60 px-6 py-16 text-center">
-        <p className="text-sm font-medium text-ink-soft">{emptyTitle}</p>
-        <p className="mt-1.5 text-xs text-muted">{emptyHint ?? "换个关键词，或者先去投稿第一个视频。"}</p>
-      </div>
+      <>
+        <FeedRefresher />
+        <EmptyState
+          title={emptyTitle}
+          hint={emptyHint ?? "换个关键词，或者先去投稿第一个视频。"}
+          action={emptyAction}
+        />
+      </>
     );
   }
 
   return (
     <div>
-      <div className={GRID}>
-        {items.map((video) => (
-          <VideoCard key={video.id} video={video} />
+      <FeedRefresher />
+      <div className={GRID} aria-busy={status === "loading"}>
+        {items.map((video, index) => (
+          // 只有首屏前 4 张参与 LCP 竞争，后续卡片与分页一律 lazy
+          <VideoCard key={video.id} video={video} priority={index < 4} />
         ))}
         {status === "loading" &&
-          Array.from({ length: 4 }).map((_, i) => (
-            <div key={`sk-${i}`}>
-              <div className="skeleton aspect-video w-full" />
-              <div className="skeleton mt-3 h-4 w-4/5" />
-              <div className="skeleton mt-2 h-3 w-1/2" />
-            </div>
-          ))}
+          Array.from({ length: 4 }).map((_, i) => <VideoCardSkeleton key={`sk-${i}`} />)}
       </div>
+
+      {/* 触底自动加载对读屏是不可见的，用一条 live region 说明当前状态 */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {status === "loading" ? "正在加载更多视频" : ""}
+      </p>
 
       <div ref={sentinelRef} className="h-8" aria-hidden="true" />
 
       {status === "error" && (
-        <div className="py-6 text-center text-sm text-muted">
+        <div className="py-6 text-center text-sm text-muted" role="alert">
           加载失败，
           <button
             type="button"
@@ -104,7 +131,9 @@ export function VideoFeed({ initial, query, emptyTitle = "这里还没有内容"
       )}
 
       {!cursor && status === "idle" && (
-        <p className="py-6 text-center text-xs text-faint">已经到底了</p>
+        <p className="py-6 text-center text-xs text-faint" role="status">
+          已经到底了
+        </p>
       )}
     </div>
   );

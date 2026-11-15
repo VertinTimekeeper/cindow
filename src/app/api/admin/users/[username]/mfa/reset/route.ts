@@ -2,6 +2,7 @@ import { ForbiddenError, UnauthorizedError, requireAdmin } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok, readJson, str } from "@/lib/http";
 import { resetMfaForUser } from "@/lib/mfa-reset";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ const REASON_MAX = 200;
  * 管理员重置指定用户的两步验证（应急通道）。
  * 不允许管理员重置自己：本人丢失验证器只能走服务器本地脚本 scripts/reset-mfa.ts。
  */
-export async function POST(req: Request, ctx: { params: Promise<{ username: string }> }) {
+async function handlePOST(req: Request, ctx: { params: Promise<{ username: string }> }) {
   let admin;
   try {
     admin = await requireAdmin();
@@ -54,3 +55,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ username: stri
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export const POST = withRouteLog("/api/admin/users/[username]/mfa/reset", handlePOST);

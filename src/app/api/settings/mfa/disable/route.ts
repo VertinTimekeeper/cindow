@@ -4,11 +4,12 @@ import { apiError } from "@/lib/errors";
 import { ok, readJson, str } from "@/lib/http";
 import { consumeRecoveryCode } from "@/lib/mfa";
 import { verifyTotp } from "@/lib/totp";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
 /** 关闭两步验证：TOTP 动态码或恢复码任一通过即可 */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -41,3 +42,5 @@ export async function POST(req: Request) {
 
   return ok({ enabled: false }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withRouteLog("/api/settings/mfa/disable", handlePOST);

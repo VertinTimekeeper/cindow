@@ -3,6 +3,7 @@ import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { VISIBLE_VIDEO } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,7 @@ async function resolveVideo(videoId: string) {
   });
 }
 
-export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handlePOST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -43,7 +44,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   return ok({ favorited: true }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handleDELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -62,3 +63,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
 
   return ok({ favorited: false }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withRouteLog("/api/videos/[id]/favorite", handlePOST);
+export const DELETE = withRouteLog("/api/videos/[id]/favorite", handleDELETE);

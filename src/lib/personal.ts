@@ -12,6 +12,8 @@ export const VIDEO_CARD_SELECT = {
   durationSec: true,
   viewCount: true,
   publishedAt: true,
+  // 签名需要，随卡片一起取回；不逐张回查 mediaVersionForPath（否则一页 N 条就是 N 次查询）
+  mediaVersion: true,
   author: { select: { username: true, displayName: true, avatarUrl: true } },
 } satisfies Prisma.VideoSelect;
 
@@ -28,9 +30,10 @@ export const VISIBLE_VIDEO: Prisma.VideoWhereInput = {
   author: { isDeleted: false },
 };
 
-/** 列表封面统一换签名后的 thumb 地址（媒体路由强制校验签名，版本号读 Video.media_version） */
+/** 列表封面统一换签名后的 thumb 地址（媒体路由强制校验签名，版本号直接用查询带回的 Video.media_version） */
 export async function toVideoCard(video: VideoCard) {
-  return { ...video, coverUrl: await signedThumbUrl(video.coverUrl) };
+  const { mediaVersion, ...card } = video;
+  return { ...card, coverUrl: await signedThumbUrl(video.coverUrl, mediaVersion) };
 }
 
 /** 头像同样走 /media，返回前需签名；未配置密钥时退回原值，避免把界面打空 */

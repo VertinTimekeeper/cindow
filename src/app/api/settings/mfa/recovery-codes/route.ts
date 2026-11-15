@@ -4,6 +4,7 @@ import { apiError } from "@/lib/errors";
 import { ok, readJson, str } from "@/lib/http";
 import { generateRecoveryCodes } from "@/lib/mfa";
 import { verifyTotp } from "@/lib/totp";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
  * 重新生成恢复码：必须用当前的 TOTP 动态码验证（恢复码不能用来换恢复码，
  * 否则丢一份恢复码就等于能无限续命）。旧码整体作废。
  */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -40,3 +41,5 @@ export async function POST(req: Request) {
 
   return ok({ recoveryCodes: plain }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withRouteLog("/api/settings/mfa/recovery-codes", handlePOST);

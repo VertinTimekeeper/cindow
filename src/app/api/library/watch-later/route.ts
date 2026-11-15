@@ -10,11 +10,12 @@ import {
   pageLimit,
   toVideoCard,
 } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
 /** 稍后再看列表：按加入时间倒序（设计稿 3.7 的个人库例外） */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
 }
 
 /** 加入稍后再看：body { videoId }，重复加入保持幂等 */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
 }
 
 /** 移除：?videoId= 移除单条；不传 videoId 视为参数错误（清空只用于历史） */
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -101,3 +102,7 @@ export async function DELETE(req: Request) {
 
   return ok({ saved: false }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withRouteLog("/api/library/watch-later", handleGET);
+export const POST = withRouteLog("/api/library/watch-later", handlePOST);
+export const DELETE = withRouteLog("/api/library/watch-later", handleDELETE);

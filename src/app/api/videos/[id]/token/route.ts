@@ -3,12 +3,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { apiError } from "@/lib/errors";
 import { mediaExpiresAt, signMediaUrl } from "@/lib/media-sign";
+import { withRouteLog } from "@/lib/route-log";
 
 /**
  * 播放凭证：这条路允许读 cookie/session（媒体流端点本身不读 cookie）。
  * 登录后换取短时签名 URL，播放器不再接触未签名的 /media 地址。
  */
-export async function GET(
+async function handleGET(
   _request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
@@ -67,3 +68,5 @@ export async function GET(
     return apiError(500, "MEDIA_SIGNING_KEY_MISSING", "媒体签名密钥未配置");
   }
 }
+
+export const GET = withRouteLog("/api/videos/[id]/token", handleGET);

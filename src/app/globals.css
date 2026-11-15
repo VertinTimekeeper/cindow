@@ -1,24 +1,138 @@
 @import "tailwindcss";
 
+/*
+ * 视觉地基：宣纸白 + 松石绿 + 胭脂 + 描金（docs/ui-spec.md §6）
+ * 组件里一律用语义 token，不写十六进制色值。
+ */
 @theme {
-  --color-paper: #f7f6f3;
-  --color-surface: #ffffff;
-  --color-ink: #1b1d21;
-  --color-ink-soft: #3c4048;
-  --color-muted: #6b6f76;
-  --color-faint: #969aa1;
-  --color-line: #e5e2dc;
-  --color-line-strong: #d5d1c9;
-  --color-accent: #2f6f6b;
-  --color-accent-soft: #eaf2f0;
-  --color-warn: #a8632f;
-  --color-danger: #a8443b;
+  /* 中性：宣纸白 + 墨黑 */
+  --color-paper: #f5efe3;
+  --color-surface: #fffcf6;
+  --color-surface-soft: #faf4e8;
+  --color-sunken: #eae1d0;
+  --color-ink: #201e1a;
+  --color-ink-soft: #3d382f;
+  --color-muted: #6b6357;
+  --color-faint: #70685a;
+  --color-line: #dcd1bd;
+  --color-line-strong: #c7b79c;
 
-  --radius-card: 12px;
+  /* 青绿主色 */
+  --color-accent: #2c6b5c;
+  --color-accent-strong: #1f5145;
+  --color-accent-soft: #e2eee8;
 
-  --font-sans: ui-sans-serif, -apple-system, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  /* 胭脂强调 */
+  --color-pink: #b24a64;
+  --color-pink-strong: #a8455f;
+  --color-pink-soft: #f8e6ea;
+
+  /* 描金：只做装饰线 */
+  --color-gold: #a9853f;
+  --color-gold-strong: #7e5e26;
+
+  /* 状态 */
+  --color-warn: #9a6226;
+  --color-warn-soft: #f5ead8;
+  --color-danger: #a63f2e;
+  --color-danger-soft: #f7e8e4;
+  --color-on-danger: #fffcf6;
+  --color-focus: #2c6b5c;
+
+  /* 字族：宋体标题 + 黑体正文 */
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* 字号阶梯（只新增/校正行高，不动正文档位） */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-xs--line-height: 18px;
+  --text-sm--line-height: 21px;
+  --text-card: 14px;
+  --text-card--line-height: 21px;
+  --text-display: 40px;
+  --text-display--line-height: 52px;
+
+  /* 圆角 */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-card: 10px;
+  --radius-xl: 14px;
+
+  /* 阴影：暖色，低扩散 */
+  --shadow-sm: 0 2px 6px rgb(74 58 32 / 0.06);
+  --shadow-md: 0 8px 22px rgb(74 58 32 / 0.1);
+  --shadow-lg: 0 18px 48px rgb(55 42 22 / 0.18);
+}
+
+/*
+ * 渐变（§6.14）：只给品牌、顶栏融合光、页头短线、主按钮 hover、分区色块、
+ * 进度条、空态微光、主页横幅、播放器控制条。封面 / 正文底色 / 表格行 / 全页背景 /
+ * 危险按钮一律不用渐变。
+ */
+:root {
+  --grad-primary: linear-gradient(105deg, #2c6b5c 0%, #625e5f 52%, #b24a64 100%);
+  --grad-soft: linear-gradient(
+    105deg,
+    rgb(44 107 92 / 0.1) 0%,
+    rgb(98 94 95 / 0.06) 52%,
+    rgb(178 74 100 / 0.1) 100%
+  );
+  --grad-line: linear-gradient(90deg, #2c6b5c 0%, #625e5f 50%, #b24a64 100%);
+  /* 个人主页横幅：深青绿 → 雾青 → 暖砂 → 藕粉 */
+  --grad-banner: linear-gradient(105deg, #264f45 0%, #5f8b7e 34%, #cfc3ad 66%, #d9b3bf 100%);
+  /* 渐变上唯一的文字色：不随深浅主题翻转 */
+  --on-gradient: #fffcf6;
+
+  /* 毛玻璃（§6.15）：只有白名单里的浮层能用 */
+  --glass-blur: 18px;
+  --glass-sat: 1.4;
+  --glass-bg: rgb(255 252 246 / 0.72);
+  --glass-bg-strong: rgb(255 252 246 / 0.86);
+  --glass-border: rgb(220 209 189 / 0.55);
+  --glass-inner: inset 0 0 0 1px rgb(255 252 246 / 0.55);
+}
+
+/*
+ * 深色是暖墨，不是科技黑。没有手动开关时跟随系统。
+ * 这里只覆盖「随主题翻面」的颜色；下面这几类故意不覆盖：
+ *   --on-gradient       渐变/深压底上的唯一文字色，两套都必须是浅色常量
+ *   --grad-primary/soft/line/banner  渐变本身不翻面
+ *   --shadow-*          Tailwind v4 把 shadow-* 编译成字面量，改这里不生效
+ * 每个 token 的浅深取值与用途见 docs/theme-dark-audit.md。
+ */
+html[data-theme="dark"] {
+  --color-paper: #15130f;
+  /* 纸面：卡片 / 弹层 / 输入框 / 毛玻璃的实色回退。缺这一条会让 bg-surface 在深色下仍是宣纸白 */
+  --color-surface: #1e1b16;
+  --color-surface-soft: #26221b;
+  --color-sunken: #2e2921;
+  --color-ink: #f2ebdd;
+  --color-ink-soft: #d3c9b7;
+  --color-muted: #a79e8d;
+  --color-faint: #948a78;
+  --color-line: #3a342a;
+  --color-line-strong: #514838;
+  --color-accent: #7fbfae;
+  --color-accent-strong: #9ad2c2;
+  --color-accent-soft: #203831;
+  --color-pink: #e08ca4;
+  --color-pink-strong: #f0a7b9;
+  --color-pink-soft: #3a2029;
+  --color-gold: #d3b26e;
+  --color-gold-strong: #e5c98f;
+  --color-warn: #d9a05c;
+  --color-warn-soft: #33261b;
+  --color-danger: #d98070;
+  --color-danger-soft: #35211f;
+  --color-on-danger: #1f0e0a;
+  --color-focus: #7fbfae;
+
+  --glass-bg: rgb(30 27 22 / 0.72);
+  --glass-bg-strong: rgb(30 27 22 / 0.86);
+  --glass-border: rgb(242 235 221 / 0.14);
+  --glass-inner: inset 0 0 0 1px rgb(242 235 221 / 0.08);
 }
 
 html,
@@ -27,6 +141,30 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+html {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* 独立窗口 / 刘海屏：给系统状态栏、手势条和横向挖孔让位 */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.site-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* 安装提示固定在安全区上方，不压住底部手势条 */
+.pwa-install-hint {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
 }
 
 * {
@@ -38,9 +176,46 @@ a {
   text-decoration: none;
 }
 
+/* 标题默认宋体；卡片标题这类正文级标题在组件里用 font-sans 覆盖 */
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* 键盘可见焦点：2px 主色 + 4px 浅青外环 */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-focus) 18%, transparent);
+}
+
 ::selection {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+/*
+ * 回纹：页头下缘 4px 细带，只做「界栏」。
+ * 描金 24% 透明度的 1px 竖线，间隔 9px；不铺满、不压文字。
+ */
+.rule-hui {
+  height: 3px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-gold) 30%, transparent) 0 1px,
+    transparent 1px 9px
+  );
+}
+
+/* 品牌短横：标题旁的一小段描金 */
+.rule-gold {
+  display: inline-block;
+  width: 18px;
+  height: 2px;
+  background: var(--color-gold);
 }
 
 /* 首页/列表的骨架屏 */
@@ -55,8 +230,8 @@ a {
 }
 
 .skeleton {
-  background: #ece9e3;
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-sunken) 72%, var(--color-surface));
+  border-radius: var(--radius-sm);
   animation: cindow-pulse 1.6s ease-in-out infinite;
 }
 
@@ -87,4 +262,530 @@ a {
 /* 原生播放器：去掉默认外观里不需要的部分，保留可访问性 */
 video::-webkit-media-controls-panel {
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+ * 渐变工具类（§6.14）
+ * ============================================================ */
+.g-brand {
+  background-image: var(--grad-primary);
+}
+.g-soft {
+  background-image: var(--grad-soft);
+}
+.g-line {
+  background-image: var(--grad-line);
+}
+/* 进度条等窄条用同一支渐变，但只做 90° */
+.g-fill {
+  background-image: var(--grad-line);
+}
+/* 渐变上唯一允许的文字色 */
+.g-text {
+  color: var(--on-gradient);
+}
+/* 压图文字的自带压底：不依赖毛玻璃也能读 */
+.g-scrim {
+  position: relative;
+}
+.g-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(24 19 12 / 0.12);
+  pointer-events: none;
+}
+.g-scrim > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ============================================================
+ * 毛玻璃（§6.15）：白名单 = 页头 / 侧栏与抽屉 / 账号菜单 / 弹窗 /
+ * Toast / 播放器控制条 / 操作浮层 / 卡片 hover / 大播放键。
+ * 列表行、静态卡片、表格行、表单区、弹窗内的第二层玻璃一律不加。
+ * ============================================================ */
+.glass,
+.glass-strong,
+.glass-subtle,
+.glass-card {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+}
+.glass {
+  background: var(--glass-bg);
+  box-shadow: var(--glass-inner);
+}
+.glass-strong {
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-inner);
+}
+.glass-subtle {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  backdrop-filter: blur(10px) saturate(1.1);
+}
+/* 只给卡片 hover 用，静态卡片不要加 */
+.glass-card {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+/* hover 才出现的玻璃：卡片抬升态专用 */
+.card-hover {
+  border-radius: var(--radius-card);
+  transition:
+    background-color 180ms ease,
+    backdrop-filter 180ms ease,
+    transform 180ms ease;
+}
+.card-hover:hover {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+
+/* 不支持 backdrop-filter 时退回实色，不允许出现半透明叠字 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong,
+  .glass-card {
+    background: var(--color-surface);
+  }
+  .glass-subtle {
+    background: var(--color-surface-soft);
+  }
+  .card-hover:hover {
+    background: var(--color-surface);
+  }
+}
+
+/* 压在视频上的控件：玻璃之外还要自带一层深底 */
+.player-float {
+  background: rgb(24 19 12 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(255 252 246 / 0.18);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+  /* 深压底上的文字用常量，不能跟 surface 翻面，否则深色主题会变成墨底墨字 */
+  color: var(--on-gradient);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .player-float {
+    background: rgb(24 19 12 / 0.82);
+  }
+}
+
+/* ============================================================
+ * 主按钮：hover / active 才铺渐变，静止时是纯青绿
+ * ============================================================ */
+.btn-primary {
+  background-color: var(--color-accent);
+  color: var(--color-surface);
+}
+.btn-primary:hover:not(:disabled) {
+  background-image: var(--grad-primary);
+  color: var(--on-gradient);
+}
+.btn-primary:active:not(:disabled) {
+  background-image: var(--grad-primary);
+  color: var(--on-gradient);
+  filter: brightness(0.94);
+}
+
+/* 页头短线：44–56px，渐变、两端方收 */
+.title-rule {
+  display: block;
+  width: 48px;
+  height: 2px;
+  border-radius: 1px;
+  background-image: var(--grad-line);
+  opacity: 0.85;
+}
+
+/* 分区色块：封面左上角，浅白 1px 内描边 */
+.cat-chip {
+  background-image: var(--grad-line);
+  box-shadow: inset 0 0 0 1px rgb(255 252 246 / 0.6);
+  color: var(--on-gradient);
+  text-shadow: 0 1px 2px rgb(24 19 12 / 0.35);
+}
+
+/* 进度条：细条用 90° 渐变，不加圆角以外的装饰 */
+.progress-fill {
+  background-image: var(--grad-line);
+}
+
+/* ============================================================
+ * 法律文本排版：正文 14/26，行长 ≤68ch；标题宋体，表格暖线
+ * ============================================================ */
+.legal-prose {
+  max-width: 68ch;
+  color: var(--color-ink-soft);
+  font-size: 14px;
+  line-height: 26px;
+  overflow-wrap: break-word;
+}
+.legal-prose > * + * {
+  margin-top: 14px;
+}
+.legal-prose h2 {
+  margin-top: 36px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.legal-prose h3 {
+  margin-top: 26px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.legal-prose p {
+  margin: 0;
+}
+.legal-prose ul,
+.legal-prose ol {
+  padding-left: 1.3em;
+}
+.legal-prose ul {
+  list-style: disc;
+}
+.legal-prose ol {
+  list-style: decimal;
+}
+.legal-prose li + li {
+  margin-top: 6px;
+}
+.legal-prose li > ul,
+.legal-prose li > ol {
+  margin-top: 6px;
+}
+.legal-prose blockquote {
+  border-left: 2px solid var(--color-line-strong);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--color-surface-soft);
+  padding: 10px 14px;
+  color: var(--color-muted);
+}
+.legal-prose blockquote > * + * {
+  margin-top: 8px;
+}
+.legal-prose a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.legal-prose strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.legal-prose code {
+  border-radius: 4px;
+  background: var(--color-sunken);
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.legal-prose hr {
+  margin: 28px 0;
+  height: 1px;
+  border: 0;
+  background: var(--color-line);
+}
+.legal-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+.legal-prose th,
+.legal-prose td {
+  border: 1px solid var(--color-line);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.legal-prose th {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .legal-prose table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
+
+/* ============================================================
+ * 图片占位与加载态（只追加；不动上方既有 token 与类）
+ *
+ * CLS 保证：
+ * - .media-frame 用 aspect-ratio（16/9、1/1 或调用方给的原比例）先占住高度；
+ * - .media-img 绝对定位（inset: 0）+ 宽高 100%，不参与文档流；
+ * - 底色/微光只画在占位框内，不改变盒模型，也不会盖住框外的标题。
+ * ============================================================ */
+.media-frame {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  /* 与主题一致的底色：浅色偏宣纸米，深色自动跟随 sunken / surface */
+  background-color: color-mix(in srgb, var(--color-sunken) 74%, var(--color-surface));
+  /* 极淡纸纹：只做肌理，不抢内容 */
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--color-line) 20%, transparent) 0 1px,
+      transparent 1px 7px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-line) 14%, transparent) 0 1px,
+      transparent 1px 11px
+    );
+}
+
+/* 加载中的细渐变微光；loaded / error 后自动消失 */
+.media-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image: linear-gradient(
+    100deg,
+    transparent 18%,
+    color-mix(in srgb, var(--color-surface) 52%, transparent) 50%,
+    transparent 82%
+  );
+  background-size: 220% 100%;
+}
+.media-frame[data-state="loading"]::after {
+  opacity: 1;
+  animation: cindow-media-sheen 1.9s ease-in-out infinite;
+}
+
+@keyframes cindow-media-sheen {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -40% 0;
+  }
+}
+
+/* 图片绝对铺满占位框：加载完成前 opacity: 0，完成后再淡入，避免白闪 */
+.media-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.media-frame[data-state="loaded"] .media-img {
+  opacity: 1;
+}
+
+/* 失败 / 无地址：纯 CSS 窗棂占位，不出现浏览器破图图标，也不新增图片文件 */
+.media-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-faint);
+  background-color: color-mix(in srgb, var(--color-sunken) 84%, var(--color-surface));
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-gold) 16%, transparent) 0 1px,
+      transparent 1px 22px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--color-gold) 16%, transparent) 0 1px,
+      transparent 1px 22px
+    );
+}
+/* 头像等自定义回退（昵称首字）用：保留父级底色与文字色，只叠一个居中节点 */
+.media-fallback--plain {
+  background: transparent;
+  color: inherit;
+}
+.media-fallback-label {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--color-line-strong) 65%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-surface) 76%, transparent);
+  font-size: var(--text-2xs);
+  line-height: 16px;
+  letter-spacing: 0.08em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-frame[data-state="loading"]::after {
+    animation: none;
+    opacity: 0.45;
+  }
+  .media-img {
+    transition: none;
+  }
+}
+
+/* ============================================================
+ * 播放器自绘控件（仅新增，复用既有 token；不覆盖上面的既有规则）
+ * ============================================================ */
+.player-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: #000;
+}
+
+/* 控制条：105° 青/胭脂 40% 着色 + 58–90% 深色压底（ui-spec §6.14 / §6.15） */
+.player-controls {
+  /* 深压底上的文字/图标用常量，不跟 surface 翻面 */
+  color: var(--on-gradient);
+  background-image:
+    linear-gradient(180deg, transparent 0%, rgb(10 9 6 / 0.6) 28%, rgb(10 9 6 / 0.9) 100%),
+    linear-gradient(105deg, rgb(44 107 92 / 0.4) 0%, rgb(62 58 48 / 0.16) 52%, rgb(178 74 100 / 0.42) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .player-controls {
+    background: rgb(10 9 6 / 0.88);
+  }
+}
+
+/* 控制条与弹层里的按钮：44×44 起，hover 只提亮一层 */
+.player-button {
+  color: var(--on-gradient);
+  border-radius: var(--radius-md);
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+.player-button:hover:not(:disabled) {
+  background-color: rgb(255 252 246 / 0.14);
+}
+.player-button:active:not(:disabled) {
+  background-color: rgb(255 252 246 / 0.2);
+}
+.player-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* 中央大播放键：浮层玻璃 + 浅纸面压底 */
+.player-big-play {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--color-accent-strong);
+  box-shadow:
+    0 0 0 1px var(--glass-border),
+    0 10px 30px rgb(0 0 0 / 0.34);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .player-big-play {
+    background: var(--color-surface);
+  }
+}
+
+/* 进度条：外观透明，视觉轨道由同级的 div 画；焦点环仍由全局 :focus-visible 提供 */
+.player-scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.player-scrub::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.player-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: transparent;
+}
+.player-scrub::-moz-range-track {
+  background: transparent;
+}
+.player-scrub::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: transparent;
+}
+
+/* 进度旋钮：焦点环与配色都走 token */
+.player-knob {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+/* 音量条 */
+.player-volume {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 252 246 / 0.28);
+  outline: none;
+}
+.player-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  /* 旋钮压深色控制条，用常量浅色，避免深色主题翻成墨色 */
+  background: var(--on-gradient);
+  box-shadow: 0 0 0 2px rgb(44 107 92 / 0.45);
+}
+.player-volume::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--on-gradient);
+  box-shadow: 0 0 0 2px rgb(44 107 92 / 0.45);
+}
+
+/* 缓冲：只在这里允许旋转加载（ui-spec §6.16） */
+.player-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 252 246 / 0.24);
+  border-top-color: var(--on-gradient);
+  animation: cindow-player-spin 0.8s linear infinite;
+}
+@keyframes cindow-player-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

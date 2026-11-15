@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { signedThumbUrl } from "@/lib/media-sign";
 import { VideoEditForm } from "@/components/VideoEditForm";
+import { DeleteVideoButton } from "../../_components/DeleteVideoButton";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,8 @@ export default async function EditVideoPage({ params }: { params: Promise<{ id: 
     <div className="mx-auto max-w-[760px] px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">编辑稿件</h1>
-          <p className="mt-0.5 text-xs text-muted">
+          <h1 className="text-2xl font-semibold text-ink">编辑稿件</h1>
+          <p className="mt-1 text-xs text-muted">
             可修改标题、简介、封面与是否公开；分区、下架状态不在这里改动。
           </p>
         </div>
@@ -55,13 +56,23 @@ export default async function EditVideoPage({ params }: { params: Promise<{ id: 
           id: video.id,
           title: video.title,
           description: video.description,
-          isUnlisted: video.visibility === "unlisted",
+          visibility: video.visibility,
           coverUrl,
           isHidden: video.isHidden,
           status: video.status,
           categoryName: video.category?.name ?? null,
         }}
       />
+
+      <section className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+        <h2 className="text-sm font-semibold">删除稿件</h2>
+        <p className="mt-1 text-xs text-muted">
+          作者主动删除与管理员下架是两条链路：这里只删自己的稿件，删除后不可在站内恢复。
+        </p>
+        <div className="mt-3">
+          <DeleteVideoButton videoId={video.id} title={video.title} />
+        </div>
+      </section>
     </div>
   );
 }

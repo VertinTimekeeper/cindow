@@ -4,6 +4,7 @@ import { apiError } from "@/lib/errors";
 import { ok, readJson, str } from "@/lib/http";
 import { clearPendingSecret, generateRecoveryCodes, readPendingSecret } from "@/lib/mfa";
 import { verifyTotp } from "@/lib/totp";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
  * 绑定第二步：用待绑定密钥校验一次动态码，通过后才把密钥落库并开启。
  * 校验失败时密钥仍只在 cookie 里，不会留下半启用的状态。
  */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -45,3 +46,5 @@ export async function POST(req: Request) {
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export const POST = withRouteLog("/api/settings/mfa/enable", handlePOST);

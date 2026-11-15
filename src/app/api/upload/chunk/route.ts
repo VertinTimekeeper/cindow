@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { MEDIA_ROOT } from "@/lib/media";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -54,7 +55,7 @@ async function dirBytes(dir: string): Promise<number> {
   return total;
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   let user;
   try {
     user = await requireUser();
@@ -153,3 +154,5 @@ async function fileSizeOf(file: string): Promise<number> {
     return 0;
   }
 }
+
+export const POST = withRouteLog("/api/upload/chunk", handlePOST);

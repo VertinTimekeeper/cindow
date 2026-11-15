@@ -3,6 +3,7 @@ import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { signedAvatarUrl } from "@/lib/personal";
+import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ const PUBLIC_USER_SELECT = {
 } as const;
 
 /** 个人主页读取：身份区 + 数据条（作品 / 粉丝 / 关注）+ 是否已关注 */
-export async function GET(_req: Request, ctx: { params: Promise<{ username: string }> }) {
+async function handleGET(_req: Request, ctx: { params: Promise<{ username: string }> }) {
   let viewer;
   try {
     viewer = await requireUser();
@@ -69,3 +70,5 @@ export async function GET(_req: Request, ctx: { params: Promise<{ username: stri
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+export const GET = withRouteLog("/api/users/[username]", handleGET);

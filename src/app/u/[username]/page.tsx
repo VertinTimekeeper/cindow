@@ -1,68 +1,143 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getFeed } from "@/lib/queries";
+import { signedAvatarUrl } from "@/lib/personal";
 import { VideoFeed } from "@/components/VideoFeed";
-import { formatCount } from "@/lib/format";
+import { ProfileHeader } from "@/components/profile/ProfileHeader";
+import { metaDescription, socialMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
   const { username } = await params;
-  return { title: `@${username}` };
+  const user = await prisma.user.findFirst({
+    where: { username, isDeleted: false },
+    select: { displayName: true, bio: true },
+  });
+  if (!user) return { title: `@${username}` };
+
+  const title = `${user.displayName}（@${username}）`;
+  const description = metaDescription(user.bio, `${user.displayName} 在 Cindow 的个人主页与已发布作品。`);
+  return {
+    title,
+    description,
+    ...socialMetadata({ title, description, path: `/u/${username}` }),
+  };
 }
 
-export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
+export default async function ProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ username: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const { username } = await params;
-  const user = await prisma.user.findUnique({
-    where: { username },
-    include: {
-      _count: { select: { videos: true, followers: true, following: true } },
+  const { tab } = await searchParams;
+  const viewer = await getCurrentUser();
+  if (!viewer) redirect(`/login?next=${encodeURIComponent(`/u/${username}`)}`);
+
+  const user = await prisma.user.findFirst({
+    where: { username, isDeleted: false },
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      avatarUrl: true,
+      bio: true,
+      createdAt: true,
+      _count: {
+        select: {
+          // 主页只统计公开可见、未删除的作品
+          videos: { where: { status: "published", visibility: "public", isHidden: false, isDeleted: false } },
+          followers: true,
+          following: true,
+        },
+      },
     },
   });
   if (!user) notFound();
 
-  const feed = await getFeed({ author: username, limit: 12 });
+  const isSelf = viewer.id === user.id;
+  const follow = isSelf
+    ? null
+    : await prisma.follow.findUnique({
+        where: { followerId_followingId: { followerId: viewer.id, followingId: user.id } },
+        select: { createdAt: true },
+      });
+
+  const feed = tab === "about" ? null : await getFeed({ author: username, limit: 12 });
+
+  const tabs = [
+    { key: "works", label: "作品", href: `/u/${username}` },
+    { key: "about", label: "关于", href: `/u/${username}?tab=about` },
+  ];
+  const activeTab = tab === "about" ? "about" : "works";
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6">
-      <div className="h-28 rounded-[var(--radius-card)] bg-[linear-gradient(100deg,#e6ece9,#f0e9df_55%,#e8e4f0)]" />
+      <ProfileHeader
+        initial={{
+          username: user.username,
+          displayName: user.displayName,
+          avatarUrl: signedAvatarUrl(user.avatarUrl),
+          bio: user.bio,
+          isSelf,
+          isFollowing: Boolean(follow),
+          counts: {
+            videos: user._count.videos,
+            followers: user._count.followers,
+            following: user._count.following,
+          },
+        }}
+      />
 
-      <div className="-mt-8 flex flex-wrap items-end gap-4 px-1">
-        <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-paper bg-accent-soft text-2xl font-medium text-accent">
-          {user.displayName.slice(0, 1)}
-        </span>
-        <div className="pb-1">
-          <h1 className="text-xl font-semibold">{user.displayName}</h1>
-          <p className="text-xs text-muted">@{user.username}</p>
-        </div>
-      </div>
-
-      <p className="mt-3 max-w-[560px] text-sm text-ink-soft">{user.bio || "这个人还没有写简介。"}</p>
-
-      <div className="mt-3 flex gap-5 text-xs text-muted">
-        <span>
-          <span className="font-medium text-ink">{formatCount(user._count.videos)}</span> 作品
-        </span>
-        <span>
-          <span className="font-medium text-ink">{formatCount(user._count.followers)}</span> 粉丝
-        </span>
-        <span>
-          <span className="font-medium text-ink">{formatCount(user._count.following)}</span> 关注
-        </span>
-      </div>
-
-      <div className="mt-6 border-b border-line pb-2">
-        <span className="border-b-2 border-ink pb-2 text-sm font-medium">作品</span>
+      <div className="mt-6 flex gap-1 border-b border-line">
+        {tabs.map((item) => (
+          <Link
+            key={item.key}
+            href={item.href}
+            aria-current={activeTab === item.key ? "page" : undefined}
+            className={`flex h-[38px] items-center border-b-2 px-3 text-sm transition ${
+              activeTab === item.key
+                ? "border-accent font-medium text-accent"
+                : "border-transparent text-ink-soft hover:text-accent"
+            }`}
+          >
+            {item.label}
+          </Link>
+        ))}
       </div>
 
       <div className="py-6">
-        <VideoFeed
-          initial={feed}
-          query={{ author: username }}
-          emptyTitle={`@${user.username} 还没有发布视频`}
-          emptyHint="等 TA 的第一条投稿吧。"
-        />
+        {feed ? (
+          <VideoFeed
+            initial={feed}
+            query={{ author: username }}
+            emptyTitle={
+              isSelf ? "你还没有发布视频" : `@${user.username} 还没有发布视频`
+            }
+            emptyHint={isSelf ? "去创作中心投稿第一条吧。" : "等 TA 的第一条投稿吧。"}
+          />
+        ) : (
+          <section className="max-w-[640px] rounded-[var(--radius-card)] border border-line bg-surface p-5">
+            <h2 className="text-lg font-semibold">关于</h2>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-[22px] text-ink-soft">
+              {user.bio || "这个人还没有写简介。"}
+            </p>
+            <dl className="mt-4 grid grid-cols-[80px_minmax(0,1fr)] gap-y-2 border-t border-line pt-4 text-xs">
+              <dt className="text-muted">加入时间</dt>
+              <dd className="text-ink-soft">{user.createdAt.toLocaleDateString("zh-CN")}</dd>
+              <dt className="text-muted">关注关系</dt>
+              <dd className="text-ink-soft">
+                {isSelf ? "这是你自己的主页" : follow ? "你已关注 TA" : "你还没有关注 TA"}
+              </dd>
+            </dl>
+          </section>
+        )}
       </div>
     </div>
   );
