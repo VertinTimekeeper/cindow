@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { authSecret } from "./auth-secret";
 import { hashPassword, verifyPassword } from "./password";
 
 /**
@@ -21,19 +22,9 @@ const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const RECOVERY_LENGTH = 12;
 export const RECOVERY_CODE_COUNT = 8;
 
-let warnedAboutDevKey = false;
-
+/** 签名密钥统一由 lib/auth-secret 提供：生产缺值抛错，开发回退固定密钥并警告一次 */
 function signingKey(): Buffer {
-  const secret = process.env.AUTH_SECRET;
-  if (secret && secret.length > 0) return Buffer.from(secret, "utf8");
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SECRET 未配置：生产环境无法签发 MFA 挑战");
-  }
-  if (!warnedAboutDevKey) {
-    warnedAboutDevKey = true;
-    console.warn("[mfa] 未配置 AUTH_SECRET，使用仅限本地的固定密钥");
-  }
-  return Buffer.from("cindow-dev-only-insecure-auth-secret", "utf8");
+  return authSecret();
 }
 
 function signToken(payload: Record<string, unknown>): string {
