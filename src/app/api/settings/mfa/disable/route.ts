@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   if (!user.totpEnabled) return apiError(409, "MFA_NOT_ENABLED", "两步验证尚未开启");
 
   const okByTotp = Boolean(code && user.totpSecret && verifyTotp(user.totpSecret, code));
-  const okByRecovery = Boolean(recoveryCode && consumeRecoveryCode(user.recoveryCodeHashes, recoveryCode));
+  const okByRecovery = recoveryCode ? Boolean(await consumeRecoveryCode(user.recoveryCodeHashes, recoveryCode)) : false;
   if (!okByTotp && !okByRecovery) return apiError(400, "INVALID_CODE", "验证码或恢复码不正确");
 
   await prisma.user.update({

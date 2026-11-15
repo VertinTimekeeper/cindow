@@ -21,7 +21,12 @@ export async function GET() {
   });
 
   return ok(
-    { enabled: user.totpEnabled, recoveryCodesRemaining: user.recoveryCodeHashes.length },
+    {
+      enabled: user.totpEnabled,
+      recoveryCodesRemaining: user.recoveryCodeHashes.length,
+      // 已开启但一个恢复码都不剩（旧格式被清空 / 全部用光）：前端应提示重新生成
+      needsRecoveryCodes: user.totpEnabled && user.recoveryCodeHashes.length === 0,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   if (verifyTotp(user.totpSecret, code)) {
     usedRecoveryCode = false;
   } else {
-    const remaining = consumeRecoveryCode(user.recoveryCodeHashes, code);
+    const remaining = await consumeRecoveryCode(user.recoveryCodeHashes, code);
     if (!remaining) return apiError(400, "INVALID_CODE", "验证码或恢复码不正确");
     // 恢复码一次性：校验通过立即删掉对应的哈希
     await prisma.user.update({ where: { id: user.id }, data: { recoveryCodeHashes: remaining } });

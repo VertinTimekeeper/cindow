@@ -32,6 +32,16 @@ export async function GET(req: Request) {
     throw error;
   }
 
+  // 关掉观看历史后表现为「历史为空」：旧记录保留在库里，只是不再对外展示，
+  // 也不返回 nextCursor，避免前端以为还能继续翻页
+  const prefs = await prisma.user.findUniqueOrThrow({
+    where: { id: viewer.id },
+    select: { historyEnabled: true },
+  });
+  if (!prefs.historyEnabled) {
+    return ok({ total: 0, items: [], nextCursor: null }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const url = new URL(req.url);
   const limit = pageLimit(url.searchParams.get("limit"));
   const cursor = decodeActionCursor(url.searchParams.get("cursor"));

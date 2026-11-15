@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { hashPassword, verifyPassword } from "./password";
 
 /**
  * 登录挑战与「待绑定密钥」都用短时签名 cookie 承载。
@@ -121,24 +122,36 @@ function randomRecoveryCode(): string {
   return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
 }
 
-/** 恢复码只存 HMAC 哈希（密钥是 AUTH_SECRET），库泄露也换不回明文 */
-export function hashRecoveryCode(code: string): string {
-  const normalized = code.replace(/[\s-]+/g, "").toUpperCase();
-  return createHmac("sha256", signingKey()).update(normalized).digest("hex");
+function normalizeRecoveryCode(code: string): string {
+  return code.replace(/[\s-]+/g, "").toUpperCase();
 }
 
-export function generateRecoveryCodes(): { plain: string[]; hashes: string[] } {
+/**
+ * 恢复码与密码共用同一套 scrypt 参数（见 lib/password.ts）：
+ * 同一份哈希实现只维护一处，且 60 位熵的码用慢哈希后，即使库泄露也难以离线穷举。
+ * 代价是校验要逐条慢哈希，8 条最坏约 0.5s，只在「用恢复码登录」这一低频路径上发生。
+ */
+export async function hashRecoveryCode(code: string): Promise<string> {
+  return hashPassword(normalizeRecoveryCode(code));
+}
+
+export async function generateRecoveryCodes(): Promise<{ plain: string[]; hashes: string[] }> {
   const plain = Array.from({ length: RECOVERY_CODE_COUNT }, () => randomRecoveryCode());
-  return { plain, hashes: plain.map(hashRecoveryCode) };
+  const hashes = await Promise.all(plain.map((code) => hashRecoveryCode(code)));
+  return { plain, hashes };
 }
 
-/** 命中则返回剩余哈希；没命中返回 null。命中即作废 */
-export function consumeRecoveryCode(hashes: string[], code: string): string[] | null {
-  const target = Buffer.from(hashRecoveryCode(code));
+/**
+ * 命中则返回剩余哈希；没命中返回 null。命中即作废。
+ * 无论第几条命中都会把整张表比完，避免通过耗时推断命中位置。
+ */
+export async function consumeRecoveryCode(hashes: string[], code: string): Promise<string[] | null> {
+  const normalized = normalizeRecoveryCode(code);
+  if (!normalized) return null;
+
   let hit = -1;
   for (let i = 0; i < hashes.length; i += 1) {
-    const candidate = Buffer.from(hashes[i]);
-    if (candidate.length === target.length && timingSafeEqual(candidate, target)) hit = i;
+    if (await verifyPassword(normalized, hashes[i])) hit = i;
   }
   if (hit === -1) return null;
   return hashes.filter((_, i) => i !== hit);

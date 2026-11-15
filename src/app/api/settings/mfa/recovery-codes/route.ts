@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   }
   if (!verifyTotp(user.totpSecret, code)) return apiError(400, "INVALID_CODE", "验证码不正确");
 
-  const { plain, hashes } = generateRecoveryCodes();
+  const { plain, hashes } = await generateRecoveryCodes();
   await prisma.user.update({ where: { id: viewer.id }, data: { recoveryCodeHashes: hashes } });
 
   return ok({ recoveryCodes: plain }, { headers: { "Cache-Control": "no-store" } });
