@@ -1,0 +1,12 @@
+[Unit]
+Description=每月执行一次 Cindow 备份清理（保留策略）
+
+[Timer]
+# 每月 1 日 04:30（Asia/Shanghai，取决于宿主时区），避开整点备份
+OnCalendar=*-*-01 04:30:00
+Persistent=true
+RandomizedDelaySec=1800
+Unit=cindow-cleanup.service
+
+[Install]
+WantedBy=timers.target

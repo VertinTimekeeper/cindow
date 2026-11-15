@@ -186,9 +186,7 @@ dig +short <你的域名>
 
 ## 第 12 步：构建镜像
 
-> **前置条件（当前仓库的唯一阻塞项）**：仓库根目录需要有 `Dockerfile` 才能构建 `app` 与 `worker`。
-> 现在仓库里只有 `Dockerfile.caddy`，所以这一步会因为找不到 `Dockerfile` 而失败。
-> 补上根目录 `Dockerfile` 后再执行；`deploy/` 里的配置本身不需要改。
+> 前置条件：仓库根目录的 `Dockerfile` 已存在，`app` 与 `worker` 都复用同一份；`deploy/` 里的配置不需要改。
 
 ```bash
 cd /opt/cindow/deploy
@@ -196,9 +194,20 @@ sudo docker compose -f docker-compose.prod.yml build
 ```
 
 - 成功：最后一行是 `naming to docker.io/library/cindow-app:prod done` 之类，退出码 0
-- 失败：`failed to read dockerfile: open Dockerfile: no such file or directory` —— 就是上面说的缺 `Dockerfile`
+- 失败：`failed to read dockerfile: open Dockerfile: no such file or directory` —— 确认代码在 `/opt/cindow`，且根目录能看到 `Dockerfile`
 
-## 第 13 步：拉起容器
+## 第 13 步：先迁移数据库，再拉起容器
+
+首次部署与每次拉新代码后，都要先跑迁移再启动 app：
+
+```bash
+sudo docker compose --profile tools run --rm --build migrate
+```
+
+- 成功：最后一行是 `All migrations have been successfully applied.`
+- 失败：`P1001` 是库没起来，先 `sudo docker compose -f docker-compose.prod.yml up -d postgres`；`P3009` 表示存在失败的迁移，按报错处理，不要直接 `up -d`
+
+> 迁移用的是 Dockerfile 的 builder 阶段（`--profile tools`，不参与 `up -d`）。运行层用 `npm ci --omit=dev` 安装依赖，prisma CLI 是 devDependency、不在运行层里；`docker compose run --rm app npx prisma migrate deploy` 会临时联网下载 CLI，不适合离线发布。
 
 ```bash
 sudo docker compose -f docker-compose.prod.yml up -d
@@ -252,10 +261,46 @@ sudo docker compose -f docker-compose.prod.yml ps
 # 重启某个服务（例如改了 Caddyfile 之后）
 sudo docker compose -f docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 
-# 拉新代码后重建并滚动替换
+# 拉新代码后重建并滚动替换（先迁移，再起新容器）
 cd /opt/cindow && git pull
-cd deploy && sudo docker compose -f docker-compose.prod.yml up -d --build
+cd deploy && sudo docker compose --profile tools run --rm --build migrate
+sudo docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+## 反代 401 封禁（fail2ban）
+
+`bootstrap.sh` 的第 6 步会安装两条互相独立的 jail，规则正文在 `deploy/fail2ban/`：
+
+| jail | 触发条件 | 封禁 |
+| --- | --- | --- |
+| `sshd` | 10 分钟内 5 次失败 | 1 小时 |
+| `cindow-caddy` | 2 分钟内 10 个 401 | 1 小时 |
+
+Caddy 的访问日志写宿主 `/var/log/caddy/access.log`（compose 只读挂载配置、日志目录双向挂载），轮转由 Caddy 自己做（10 MB × 3）。封禁动作走 `DOCKER-USER` 链：80/443 由 Docker 发布，流量走 FORWARD，默认插在 `INPUT` 的动作封不住。
+
+验证：
+
+```sh
+sudo fail2ban-client status
+sudo fail2ban-client status cindow-caddy
+sudo iptables -S DOCKER-USER
+```
+
+只补 fail2ban、不重跑整个 bootstrap 时：
+
+```sh
+cd /opt/cindow
+sudo install -d -m 755 /etc/fail2ban/filter.d /etc/fail2ban/action.d /etc/fail2ban/jail.d
+sudo install -m 644 deploy/fail2ban/filter.d/cindow-caddy.conf /etc/fail2ban/filter.d/
+sudo install -m 644 deploy/fail2ban/action.d/cindow-docker.conf /etc/fail2ban/action.d/
+sudo install -m 644 deploy/fail2ban/jail.d/cindow.local /etc/fail2ban/jail.d/
+sudo install -d -m 755 /var/log/caddy && sudo touch /var/log/caddy/access.log && sudo chmod 644 /var/log/caddy/access.log
+sudo rm -f /etc/fail2ban/jail.d/sshd.local   # 规则已并入 cindow.local
+sudo systemctl restart fail2ban
+sudo fail2ban-client status cindow-caddy
+```
+
+**注意**：访问日志改落文件后，`docker compose logs caddy` 只显示启动与证书相关输出，请求日志看 `/var/log/caddy/access.log`。
 
 ## 需要你自己替换的位置
 
@@ -265,7 +310,7 @@ cd deploy && sudo docker compose -f docker-compose.prod.yml up -d --build
 | `POSTGRES_PASSWORD` | `deploy/.env` | 随机密码（第 9 步命令生成） |
 | `MEDIA_SIGNING_KEY_PRIMARY` | `deploy/.env` + `/var/data/cindow/secrets/media_keys.json` | 随机 32 字节密钥（第 10 步） |
 | `AUTH_SECRET` | `deploy/.env` | 随机 32 字节；换机时必须与数据库一起迁移 |
-| 根目录 `Dockerfile` | 仓库根 | **缺失，构建 app/worker 的前置条件** |
+| 根目录 `Dockerfile` | 仓库根 | 已存在，无需替换；仅改构建参数时编辑 |
 | `<仓库地址>`、`<公网IP>`、`<私钥路径>` | 本文档 | 你的实际值 |
 
 ## 出问题时先看这三处
@@ -273,3 +318,91 @@ cd deploy && sudo docker compose -f docker-compose.prod.yml up -d --build
 1. `sudo docker compose -f docker-compose.prod.yml ps` —— 谁没起来
 2. `sudo docker compose -f docker-compose.prod.yml logs --tail=100 <服务名>` —— 为什么没起来
 3. `df -h /var/data` 和 `free -h` —— 磁盘满了或内存被 OOM 杀掉
+
+---
+
+## 备份与恢复（restic）
+
+三个脚本都在仓库 `scripts/` 下，与 compose 一起部署：
+
+| 脚本 | 作用 | 频率 |
+| --- | --- | --- |
+| `scripts/backup.sh` | `pg_dump -Fc` + 媒体目录 → restic 加密增量仓库；备份后 `restic check --read-data-subset=5%` | 每小时 |
+| `scripts/restore-drill.sh` | 把快照恢复到临时库 + 临时媒体目录，跑三项最小校验 | 每季度人工 |
+| `scripts/backup-healthcheck.sh` | 快照新鲜度、仓库结构、磁盘水位、容器存活 | 每天 |
+
+### 为什么用 systemd timer 而不是 cron
+
+- **错过会补跑**：`Persistent=true` 让关机/休眠期间错过的整点备份在开机后立刻执行；cron 会直接跳过。
+- **退出码可见**：每次执行都进 journald，`systemctl status` / `journalctl -u` 直接看到失败原因；cron 只能靠自己重定向日志并轮转。
+- **配置集中**：`EnvironmentFile=/etc/cindow/backup.env` 管住仓库地址、口令文件、媒体与 compose 路径，unit 里不写死这些值（唯一固定的是 `/etc/cindow/backup.env` 这个入口和 `SCRIPTS_DIR` 提供的脚本位置）。
+- **可被发现**：失败会出现在 `systemctl --failed`，也能被外部探针读取。
+
+unit 与 timer 在 `deploy/systemd/`，三对文件：`cindow-backup`、`cindow-cleanup`、`cindow-healthcheck`。
+
+### 安装
+
+```sh
+# 1. 环境变量与口令文件（都不进仓库）
+sudo install -d -m 700 /etc/cindow
+sudo install -m 600 deploy/systemd/backup.env.example /etc/cindow/backup.env
+sudo install -m 600 /dev/null /etc/cindow/restic.pass
+sudo nano /etc/cindow/backup.env      # 按实际改 RESTIC_REPOSITORY / SCRIPTS_DIR / POSTGRES_*
+sudo nano /etc/cindow/restic.pass     # 只写一行口令
+
+# 2. 初始化仓库（本地目录或 B2 均只做一次；目录需先存在）
+sudo mkdir -p /var/backups/cindow/restic
+sudo env RESTIC_PASSWORD_FILE=/etc/cindow/restic.pass restic -r /var/backups/cindow/restic init
+
+# 3. 安装并启用 timer
+sudo install -m 644 deploy/systemd/cindow-*.service deploy/systemd/cindow-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cindow-backup.timer cindow-cleanup.timer cindow-healthcheck.timer
+```
+
+验证：
+
+```sh
+systemctl list-timers 'cindow-*'
+sudo systemctl start cindow-backup.service
+sudo journalctl -u cindow-backup -n 50 --no-pager
+```
+
+手动跑一次（不写仓库）：
+
+```sh
+sudo bash -c 'set -a; . /etc/cindow/backup.env; set +a; "$SCRIPTS_DIR/backup.sh" --dry-run'
+```
+
+### 口令怎么避免落进日志
+
+- restic 口令只从 `RESTIC_PASSWORD_FILE`（restic 自己读）或 `RESTIC_PASSWORD` 环境变量取；脚本**不传** `--password`，也从不 `echo` 口令。
+- `pg_dump` 默认在 `postgres` 容器内执行，走 unix socket 的 `trust` 认证，数据库口令既不进宿主命令行也不进日志；只有显式设 `PG_DUMP_MODE=direct` 才会把 `DATABASE_URL` 放到宿主 `pg_dump` 参数里（脚本会打印警告）。
+- `systemctl show` 只能看到 `EnvironmentFile` 的路径，看不到口令内容；日志里只有仓库地址、文件名、字节数与校验结论。
+- 每小时的 `restic check --read-data-subset=5%` 需要读权限：如果 B2 密钥严格只有 `writeFiles,listFiles`，这一步会失败并让整个备份任务报错。当前不做静默降级（失败就是要看得见），处理方式二选一：给密钥补 `readFiles`，或把校验挪到管理机执行。冲突本身记在 `docs/open-questions-deploy.md`。
+
+### 保留策略
+
+默认 `KEEP_DAILY=7`、`KEEP_WEEKLY=4`、`KEEP_MONTHLY=0`，并且 `RESTIC_ALLOW_DELETE=0`：**默认不删除任何快照**，清理 unit 只会打印将保留什么。VPS 侧按设计只持 `writeFiles,listFiles` 密钥，真正的 `forget --prune` 在管理机执行。
+
+这三项（仓库目的地、保留天数、媒体是否加密压缩）尚未最终裁决，见 `docs/open-questions-deploy.md`。
+
+### 恢复演练
+
+```sh
+sudo bash -c 'set -a; . /etc/cindow/backup.env; set +a; "$SCRIPTS_DIR/restore-drill.sh"'
+```
+
+要求：`DRILL_BASE`（默认 `/var/backups/cindow/drill`）所在分区能放下一份完整媒体副本；成功输出「演练通过 + 实际耗时」，失败非零退出并保留原因。演练不会改动线上库与线上媒体目录。
+
+演练复用线上 `postgres` 实例（只在里面建临时库、结束即删），不新起容器也不引入第二套凭据。代价是演练期间会占用数据库内存与磁盘：1 GB 机型的 postgres 只有 256 MB 上限，库较大时建议放在低峰期跑。
+
+### compose 校验
+
+```sh
+cd deploy
+docker compose -f docker-compose.prod.yml config >/dev/null
+```
+
+本轮用临时 `.env`（占位口令）在本机 Docker Compose v5.6.1 上执行过：退出码 0、无 warning，默认解析出 4 个服务（app / worker / postgres / caddy），加 `--profile tools` 时多出一个一次性的 `migrate`；只有 `caddy` 发布 `80/443`，`app`/`worker`/`postgres`/`migrate` 均无 `ports`。真实值请在服务器上按 `deploy/PRE-DEPLOY.md` 再跑一次。
+

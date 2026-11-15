@@ -17,6 +17,7 @@ APP_USER="${APP_USER:-cindow}"
 SWAP_SIZE="${SWAP_SIZE:-2G}"
 SWAPFILE="${SWAPFILE:-/swapfile}"
 TIMEZONE="${TIMEZONE:-Asia/Shanghai}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 log() { printf '\n\033[1;32m[bootstrap]\033[0m %s\n' "$*"; }
 warn() { printf '\n\033[1;33m[bootstrap]\033[0m %s\n' "$*"; }
@@ -161,22 +162,32 @@ mkdir -p /etc/iptables
 netfilter-persistent save >/dev/null
 
 # ---------------------------------------------------------------- 6. fail2ban
-log "配置 fail2ban（SSH 10 分钟内 5 次失败封 1 小时）"
-cat > /etc/fail2ban/jail.d/sshd.local <<'JAIL'
-[sshd]
-enabled = true
-maxretry = 5
-findtime = 10m
-bantime = 1h
-JAIL
+# 两条线：SSH 5 次/10 分钟、反代 401 10 次/2 分钟，都封 1 小时。
+# 规则正文在 deploy/fail2ban/，这里只负责安装，避免配置散落在 heredoc 里。
+log "配置 fail2ban（SSH + 反代 401 两条 jail）"
+install -d -m 755 /etc/fail2ban/filter.d /etc/fail2ban/action.d /etc/fail2ban/jail.d
+install -m 644 "$SCRIPT_DIR/fail2ban/filter.d/cindow-caddy.conf" /etc/fail2ban/filter.d/cindow-caddy.conf
+install -m 644 "$SCRIPT_DIR/fail2ban/action.d/cindow-docker.conf" /etc/fail2ban/action.d/cindow-docker.conf
+install -m 644 "$SCRIPT_DIR/fail2ban/jail.d/cindow.local" /etc/fail2ban/jail.d/cindow.local
+# 旧版本由本脚本写入的 sshd.local 已并入 cindow.local，留着会让同一 jail 出现两份配置
+rm -f /etc/fail2ban/jail.d/sshd.local
 systemctl enable fail2ban >/dev/null 2>&1 || true
 systemctl restart fail2ban
+if fail2ban-client status cindow-caddy >/dev/null 2>&1; then
+  log "fail2ban 已启动：$(fail2ban-client status cindow-caddy | tr '\n' ' ')"
+else
+  warn "fail2ban 的 cindow-caddy jail 未生效，检查 /var/log/caddy/access.log 与 journalctl -u fail2ban"
+fi
 
 # ---------------------------------------------------------------- 7. 目录
 log "创建数据目录 /var/data/cindow"
 install -d -m 755 /var/data/cindow/media
 install -d -m 755 /var/data/cindow/secrets
 install -d -m 700 /var/data/cindow/pgdata
+# Caddy 访问日志落这里，fail2ban 按 401 计数；先建空文件，避免 fail2ban 启动时找不到 logpath
+install -d -m 755 /var/log/caddy
+touch /var/log/caddy/access.log
+chmod 644 /var/log/caddy/access.log
 chown -R 999:999 /var/data/cindow/pgdata
 # app/worker 容器以非 root（uid 1000）运行，媒体目录必须归它写
 chown -R 1000:1000 /var/data/cindow/media

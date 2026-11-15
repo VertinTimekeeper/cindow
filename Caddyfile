@@ -1,0 +1,87 @@
+# Caddy 反向代理配置
+#
+# 生效方式：
+# - 只改站点块、响应头、日志格式、限流参数：执行
+#     docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+#   即可热加载，不需要重启容器。
+# - 换成带 caddy-ratelimit 插件的自定义二进制（Dockerfile.caddy）后，必须
+#   重建镜像并重建容器，reload 不会替换正在运行的二进制。
+
+{
+	# caddy-ratelimit 不在标准指令顺序里，必须显式排序
+	order rate_limit before basicauth
+}
+
+{$SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	header {
+		# CSP 由 Next middleware 按请求生成 nonce 后下发，Caddy 不再设置静态 CSP，
+		# 否则两份策略会被浏览器取交集，nonce 脚本反而被拦。
+		# upgrade-insecure-requests 暂不开启；确认全站 HTTPS 且无混合内容后再加
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow"
+	}
+
+	# 三档限流按路径互斥，避免同一请求被重复计数
+	@login {
+		method POST
+		path /api/auth/login
+	}
+	@auth {
+		path /api/auth/*
+		not path /api/auth/login
+	}
+	@api {
+		path /api/*
+		not path /api/auth/*
+	}
+
+	rate_limit @login {
+		zone login {
+			key {remote_host}
+			events 5
+			window 1m
+		}
+	}
+	rate_limit @auth {
+		zone auth {
+			key {remote_host}
+			events 60
+			window 1m
+		}
+	}
+	rate_limit @api {
+		zone api {
+			key {remote_host}
+			events 120
+			window 1m
+		}
+	}
+
+	# SSE 必须关闭代理缓冲，否则事件会被攒到连接结束才下发
+	@events path /api/events/stream
+	handle @events {
+		reverse_proxy {$APP_UPSTREAM:127.0.0.1:3000} {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy {$APP_UPSTREAM:127.0.0.1:3000}
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				# 把 URI 的查询串整体替换成 ?[REDACTED]，避免媒体签名等参数进日志。
+				# replace 的参数按空白切分，正则与替换串都必须加引号；
+				# 用 [?] 表示字面问号，规避 Caddyfile 对 \? 的转义歧义。
+				request>uri replace {
+					"[?].*" "?[REDACTED]"
+				}
+			}
+		}
+	}
+}

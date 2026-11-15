@@ -1,0 +1,14 @@
+[Unit]
+Description=Cindow 备份健康检查（快照新鲜度 / 仓库结构 / 磁盘水位 / 容器存活）
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/cindow/backup.env
+ExecStart=/bin/bash -c 'exec "${SCRIPTS_DIR}/backup-healthcheck.sh"'
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

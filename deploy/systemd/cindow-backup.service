@@ -1,0 +1,18 @@
+[Unit]
+Description=Cindow 加密增量备份（restic：pg_dump 自定义格式 + 媒体目录）
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# 仓库地址、口令文件、媒体目录、compose 路径、保留策略全部来自这里；unit 本身不写死这些值
+EnvironmentFile=/etc/cindow/backup.env
+# SCRIPTS_DIR 在 EnvironmentFile 里定义，指向仓库里的 scripts/ 目录
+ExecStart=/bin/bash -c 'exec "${SCRIPTS_DIR}/backup.sh"'
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target

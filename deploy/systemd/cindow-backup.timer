@@ -1,0 +1,13 @@
+[Unit]
+Description=每小时执行 Cindow 备份（错过则开机后补跑）
+
+[Timer]
+OnCalendar=hourly
+# Persistent：关机/休眠错过的那次，开机后立即补跑
+Persistent=true
+# 随机延迟最多 5 分钟，避免整点与其它任务抢 IO
+RandomizedDelaySec=300
+Unit=cindow-backup.service
+
+[Install]
+WantedBy=timers.target

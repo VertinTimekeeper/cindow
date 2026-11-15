@@ -1,0 +1,12 @@
+[Unit]
+Description=每日执行 Cindow 备份健康检查
+
+[Timer]
+# 每天 09:00；备份每小时一次，早上检查能覆盖前一天的夜间窗口
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+RandomizedDelaySec=600
+Unit=cindow-healthcheck.service
+
+[Install]
+WantedBy=timers.target

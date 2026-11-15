@@ -1,0 +1,17 @@
+[Unit]
+Description=Cindow 备份清理（保留策略；默认只在不带 --prune 的写权限范围内执行）
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# 与备份共用一份环境变量；RESTIC_ALLOW_DELETE=1 才真正 forget --prune
+EnvironmentFile=/etc/cindow/backup.env
+ExecStart=/bin/bash -c 'exec "${SCRIPTS_DIR}/backup.sh" --cleanup-only'
+Nice=15
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target

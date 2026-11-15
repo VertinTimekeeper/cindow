@@ -79,8 +79,15 @@
 		reverse_proxy {$APP_UPSTREAM:app:3000}
 	}
 
+	# 访问日志写文件而不是 stdout：fail2ban 需要一个可轮询的落盘文件来按 401 计数封禁。
+	# 轮转由 Caddy 自己做（10 MB × 3），与 compose 的 json-file 轮转口径一致。
+	# 启动错误、证书错误仍走 stderr，`docker compose logs caddy` 照样能看到。
 	log {
-		output stdout
+		output file /var/log/caddy/access.log {
+			roll_size 10MiB
+			roll_keep 3
+			roll_keep_for 720h
+		}
 		format filter {
 			wrap json
 			fields {
@@ -91,4 +98,12 @@
 			}
 		}
 	}
+}
+
+# 裸 IP 与未知 Host 的兜底：直接断开，不返回应用页面（台账「证书与站点暴露」，对应 L2）。
+# - 有域名时，Caddy 会为站点单独插入 80→443 跳转；本块只兜住不匹配任何站点的 Host。
+# - ACME HTTP-01 校验由 Caddy 在站点路由之前处理，不受这里的 abort 影响。
+# - 无域名模式（SITE_ADDRESS=http://<IP>）下，上面那个站点块更具体，会优先匹配，本站仍可用。
+http:// {
+	abort
 }
