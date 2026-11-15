@@ -1,0 +1,94 @@
+# Cindow 生产 Caddy 反向代理
+#
+# 生效方式：
+#   docker compose -f docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+# 改了镜像里 COPY 的旧 Caddyfile 或要换二进制，才需要 up -d --build caddy。
+#
+# 限流插件 caddy-ratelimit 不在官方镜像里，由仓库根目录的 Dockerfile.caddy 用 xcaddy 构建。
+{
+	# caddy-ratelimit 不在标准指令顺序内，必须显式排序
+	order rate_limit before basicauth
+	# 申请证书用的邮箱：需要时把下一行取消注释并填真实邮箱；
+	# 留空也可以，Caddy 只是不登记邮箱（收到到期提醒的机会变少）。
+	# email you@example.com
+}
+
+# 有域名时 SITE_ADDRESS=https://example.com，Caddy 自动申请证书并强跳 HTTPS。
+# 暂时没有域名时 SITE_ADDRESS=http://<公网IP>：能用，但没有证书，此时 HSTS 头对浏览器无效。
+{$SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	header {
+		# 半年 HSTS，含子域；只有 HTTPS 站点块会真正起作用
+		Strict-Transport-Security "max-age=15552000; includeSubDomains"
+		# CSP 由 Next middleware 按请求生成 nonce 后下发，这里不再设置静态 CSP
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow"
+		# 不对外暴露 caddy 版本
+		-Server
+	}
+
+	# Next 产物带内容哈希，可以放心一年强缓存
+	@static path /_next/static/*
+	header @static Cache-Control "public, max-age=31536000, immutable"
+
+	# 三档限流按路径互斥，避免同一请求被重复计数
+	@login {
+		method POST
+		path /api/auth/login
+	}
+	@auth {
+		path /api/auth/*
+		not path /api/auth/login
+	}
+	@api {
+		path /api/*
+		not path /api/auth/*
+	}
+
+	rate_limit @login {
+		zone login {
+			key {remote_host}
+			events 5
+			window 1m
+		}
+	}
+	rate_limit @auth {
+		zone auth {
+			key {remote_host}
+			events 60
+			window 1m
+		}
+	}
+	rate_limit @api {
+		zone api {
+			key {remote_host}
+			events 120
+			window 1m
+		}
+	}
+
+	# SSE 必须关闭代理缓冲，否则事件会被攒到连接结束才下发
+	@events path /api/events/stream
+	handle @events {
+		reverse_proxy {$APP_UPSTREAM:app:3000} {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy {$APP_UPSTREAM:app:3000}
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				# 把 URI 的查询串整体替换成 ?[REDACTED]，避免媒体签名等参数进日志
+				request>uri replace {
+					"[?].*" "?[REDACTED]"
+				}
+			}
+		}
+	}
+}

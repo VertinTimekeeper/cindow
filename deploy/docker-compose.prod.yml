@@ -1,0 +1,173 @@
+# Cindow 生产编排（甲骨文云 Ubuntu 24.04 LTS，Docker Compose v2）
+#
+# 用法（在 deploy/ 目录内执行）：
+#   cp .env.example .env
+#   vi .env                      # 填域名、数据库密码、媒体密钥
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# 说明：
+#   - 宿主端口只开 80 / 443；app 与 postgres 只在 compose 内网可达，不映射到宿主机。
+#   - 数据库与媒体目录都用宿主卷（bind mount），容器删了数据还在。
+#   - 内存上限按已裁决口径：app 300 MB / worker 350 MB / postgres 256 MB / caddy 64 MB。
+#     24 GB 机型请把下面每处「24 GB 机型」注释块整体启用，并同步改用 postgres 的第 2 套参数。
+#   - oom_score_adj 需要 Docker Compose ≥ 2.24；旧版本报 unknown field 时可先删这两行，
+#     再用 `docker update --oom-score-adj` 手动补。
+
+name: cindow
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: cindow-app:${APP_TAG:-prod}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Shanghai
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ciondow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ciondow}?connection_limit=5
+    # 只在内网暴露，由 caddy 反代；不要加 ports
+    expose:
+      - "3000"
+    volumes:
+      - /var/data/cindow/media:/var/data/cindow/media
+      - /var/data/cindow/secrets:/var/data/cindow/secrets:ro
+    mem_limit: 300m
+    mem_reservation: 150m
+    # ---- 24 GB 机型 ----
+    # mem_limit: 1g
+    # mem_reservation: 512m
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+    # 若要让根文件系统只读，必须同时给出可写缓存与 /tmp，否则 next start 的图片优化会 EROFS：
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
+    # 并在 volumes 里追加：- next_cache:/app/.next/cache
+
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: cindow-app:${APP_TAG:-prod}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Shanghai
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ciondow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ciondow}?connection_limit=5
+    # 常驻进程：卡死转码任务的回收循环；单次转码仍由 npx tsx scripts/worker.ts <id> <in> <out> <720|480> 触发
+    # 前提：镜像里保留 node_modules 与 tsx（Next standalone 产物默认不含，需在 Dockerfile 里额外拷贝）
+    command: ["npx", "tsx", "scripts/sweeper.ts"]
+    volumes:
+      - /var/data/cindow/media:/var/data/cindow/media
+      - /var/data/cindow/secrets:/var/data/cindow/secrets:ro
+    mem_limit: 350m
+    mem_reservation: 150m
+    # ---- 24 GB 机型 ----
+    # mem_limit: 2g
+    # mem_reservation: 1g
+    # 内存吃紧时优先杀 worker，保住 app 与 postgres
+    oom_score_adj: 1000
+    stop_grace_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ciondow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-ciondow}
+      TZ: Asia/Shanghai
+    volumes:
+      - /var/data/cindow/pgdata:/var/lib/postgresql/data
+      # 仅首次初始化（数据目录为空）时执行；已建库不会重跑
+      - ../db/schema.postgres.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    # ---- 1 GB 机型参数（默认启用）----
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - max_connections=20
+    # ---- 24 GB 机型参数：删除上面整段 command，改用下面这段 ----
+    # command:
+    #   - postgres
+    #   - -c
+    #   - shared_buffers=4GB
+    #   - -c
+    #   - work_mem=16MB
+    #   - -c
+    #   - maintenance_work_mem=512MB
+    #   - -c
+    #   - effective_cache_size=12GB
+    #   - -c
+    #   - max_connections=60
+    mem_limit: 256m
+    mem_reservation: 128m
+    # ---- 24 GB 机型 ----
+    # mem_limit: 6g
+    # mem_reservation: 2g
+    # 数据库最后被杀
+    oom_score_adj: -900
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *default-logging
+
+  caddy:
+    build:
+      context: ..
+      # 官方 caddy 镜像不带 caddy-ratelimit，必须用仓库里的 xcaddy 构建
+      dockerfile: Dockerfile.caddy
+    image: cindow-caddy:${APP_TAG:-prod}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # 形如 https://你的域名；没有域名时写 http://<公网IP>（无证书，见 Caddyfile 注释）
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+      APP_UPSTREAM: app:3000
+    volumes:
+      # 用 deploy/Caddyfile 覆盖镜像里 COPY 进去的那份，改配置不必重建镜像
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 64m
+    mem_reservation: 32m
+    # ---- 24 GB 机型 ----
+    # mem_limit: 256m
+    # mem_reservation: 128m
+    depends_on:
+      - app
+    logging: *default-logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  # app 启用 read_only 时再启用下面这行，并在 app.volumes 里引用
+  # next_cache:

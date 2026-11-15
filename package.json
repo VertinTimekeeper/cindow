@@ -9,23 +9,28 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "setup": "prisma db push && bash scripts/make-sample-media.sh && tsx prisma/seed.ts",
-    "media:sample": "bash scripts/make-sample-media.sh"
+    "media:sample": "bash scripts/make-sample-media.sh",
+    "media:reconcile": "tsx scripts/reconcile-media.ts",
+    "media:sweeper": "tsx scripts/sweeper.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
     "next": "16.4.6",
+    "pg": "^8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "^0.35.5",
+    "tsx": "^4.19.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "postcss": "^8.5.0",
     "prisma": "6.19.3",
     "tailwindcss": "4.3.5",
-    "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   },
   "prisma": {
