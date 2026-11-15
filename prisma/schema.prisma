@@ -28,20 +28,24 @@ model User {
   // 预留两步验证字段：本轮只落库，不接登录流程
   totpSecret   String?  @map("totp_secret")
   totpEnabled  Boolean  @default(false) @map("totp_enabled")
+  // 账号软删：行与公开内容保留，身份转墓碑；私有子表由注销流程清空。
+  // 列表与个人域接口必须过滤，避免已注销账号继续出现在关注/粉丝/作者位。
+  isDeleted    Boolean  @default(false) @map("is_deleted")
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  videos    Video[]
-  comments  Comment[]
-  danmaku   Danmaku[]
-  sessions  Session[]
-  likes     VideoLike[]
-  coins     Coin[]
-  favorites Favorite[]
-  following Follow[]       @relation("follower")
-  followers Follow[]       @relation("following")
-  history   WatchHistory[]
-  reports   Report[]
+  videos     Video[]
+  comments   Comment[]
+  danmaku    Danmaku[]
+  sessions   Session[]
+  likes      VideoLike[]
+  coins      Coin[]
+  favorites  Favorite[]
+  following  Follow[]       @relation("follower")
+  followers  Follow[]       @relation("following")
+  history    WatchHistory[]
+  watchLater WatchLater[]
+  reports    Report[]
 }
 
 model Session {
@@ -110,15 +114,16 @@ model Video {
   publishedAt DateTime? @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
-  sources   VideoSource[]
-  tags      VideoTag[]
-  comments  Comment[]
-  danmaku   Danmaku[]
-  likes     VideoLike[]
-  coins     Coin[]
-  favorites Favorite[]
-  history   WatchHistory[]
-  reports   Report[]
+  sources    VideoSource[]
+  tags       VideoTag[]
+  comments   Comment[]
+  danmaku    Danmaku[]
+  likes      VideoLike[]
+  coins      Coin[]
+  favorites  Favorite[]
+  history    WatchHistory[]
+  watchLater WatchLater[]
+  reports    Report[]
 
   // 游标分页固定按 (createdAt DESC, id DESC)，该唯一键即游标与索引
   @@unique([createdAt, id])
@@ -228,6 +233,18 @@ model WatchHistory {
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
   @@id([userId, videoId])
+}
+
+// 稍后再看：用户主动加入的待看列表，按加入时间（createdAt）倒序展示
+model WatchLater {
+  userId    String
+  videoId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, videoId])
+  @@index([userId, createdAt])
 }
 
 model Report {
