@@ -32,7 +32,7 @@ services:
     environment:
       NODE_ENV: production
       TZ: Asia/Shanghai
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ciondow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ciondow}?connection_limit=5
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cindow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cindow}?connection_limit=5
     # 只在内网暴露，由 caddy 反代；不要加 ports
     expose:
       - "3000"
@@ -65,7 +65,7 @@ services:
     environment:
       NODE_ENV: production
       TZ: Asia/Shanghai
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ciondow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ciondow}?connection_limit=5
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cindow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cindow}?connection_limit=5
     # 常驻进程：卡死转码任务的回收循环；单次转码仍由 npx tsx scripts/worker.ts <id> <in> <out> <720|480> 触发
     # 前提：镜像里保留 node_modules 与 tsx（Next standalone 产物默认不含，需在 Dockerfile 里额外拷贝）
     command: ["npx", "tsx", "scripts/sweeper.ts"]
@@ -89,9 +89,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-ciondow}
+      POSTGRES_USER: ${POSTGRES_USER:-cindow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-ciondow}
+      POSTGRES_DB: ${POSTGRES_DB:-cindow}
       TZ: Asia/Shanghai
     volumes:
       - /var/data/cindow/pgdata:/var/lib/postgresql/data

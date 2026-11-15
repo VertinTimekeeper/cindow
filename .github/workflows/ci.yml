@@ -16,7 +16,7 @@ concurrency:
 
 env:
   # 构建期连 CI 自己的 PostgreSQL 服务（见 jobs.typecheck-build.services），不再用 SQLite
-  DATABASE_URL: "postgresql://ciondow:ciondow@127.0.0.1:5432/ciondow?connection_limit=5"
+  DATABASE_URL: "postgresql://cindow:cindow@127.0.0.1:5432/cindow?connection_limit=5"
   MEDIA_ROOT: "./storage/media"
 
 jobs:
@@ -28,13 +28,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: ciondow
-          POSTGRES_PASSWORD: ciondow
-          POSTGRES_DB: ciondow
+          POSTGRES_USER: cindow
+          POSTGRES_PASSWORD: cindow
+          POSTGRES_DB: cindow
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ciondow -d ciondow"
+          --health-cmd "pg_isready -U cindow -d cindow"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20

@@ -91,7 +91,7 @@ ls /opt/cindow/deploy
 sudo bash /opt/cindow/deploy/bootstrap.sh
 ```
 
-脚本做六件事：建普通用户 `ciondow` 并给 sudo、装 Docker 与 compose 插件、建 2 GB swap 并把 `vm.swappiness` 设为 10、时区改成 `Asia/Shanghai`、修正甲骨文镜像「只放行 22」的 iptables 规则（追加 22/80/443 并持久化）、装 fail2ban 并开 Docker 日志轮转。
+脚本做六件事：建普通用户 `cindow` 并给 sudo、装 Docker 与 compose 插件、建 2 GB swap 并把 `vm.swappiness` 设为 10、时区改成 `Asia/Shanghai`、修正甲骨文镜像「只放行 22」的 iptables 规则（追加 22/80/443 并持久化）、装 fail2ban 并开 Docker 日志轮转。
 
 重复执行是安全的：已存在的用户、swap、规则都会跳过。
 

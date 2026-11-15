@@ -168,7 +168,7 @@ DATABASE_URL="${DATABASE_URL:-$ENV_DATABASE_URL}"
 
 if [ -z "$DATABASE_URL" ]; then
   warn "未找到 DATABASE_URL，数据库初始化这一步会跳过"
-  hint "在 .env 里写：DATABASE_URL=\"postgresql://ciondow:ciondow@127.0.0.1:5432/ciondow?connection_limit=5\""
+  hint "在 .env 里写：DATABASE_URL=\"postgresql://cindow:cindow@127.0.0.1:5432/cindow?connection_limit=5\""
   hint "本地库先起来：docker compose up -d db"
 elif [ "${DATABASE_URL#postgres}" = "$DATABASE_URL" ]; then
   warn "DATABASE_URL 不是 PostgreSQL 连接串；本项目已不再维护 SQLite 分支"

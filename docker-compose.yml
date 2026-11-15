@@ -16,9 +16,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ciondow
-      POSTGRES_PASSWORD: ciondow
-      POSTGRES_DB: ciondow
+      POSTGRES_USER: cindow
+      POSTGRES_PASSWORD: cindow
+      POSTGRES_DB: cindow
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:5432:5432"
@@ -26,7 +26,7 @@ services:
       # 命名卷：macOS 上用 bind mount 容易遇到 UID 权限问题
       - cindow-dev-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ciondow -d ciondow"]
+      test: ["CMD-SHELL", "pg_isready -U cindow -d cindow"]
       interval: 5s
       timeout: 3s
       retries: 10

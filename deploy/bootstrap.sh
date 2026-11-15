@@ -13,7 +13,7 @@
 #
 set -euo pipefail
 
-APP_USER="${APP_USER:-ciondow}"
+APP_USER="${APP_USER:-cindow}"
 SWAP_SIZE="${SWAP_SIZE:-2G}"
 SWAPFILE="${SWAPFILE:-/swapfile}"
 TIMEZONE="${TIMEZONE:-Asia/Shanghai}"
@@ -57,7 +57,7 @@ if ! grep -qs "^${SWAPFILE}[[:space:]]" /etc/fstab; then
 fi
 
 log "设置 vm.swappiness=10"
-SYSCTL_FILE=/etc/sysctl.d/99-ciondow.conf
+SYSCTL_FILE=/etc/sysctl.d/99-cindow.conf
 touch "$SYSCTL_FILE"
 if grep -qs '^vm\.swappiness' "$SYSCTL_FILE"; then
   sed -i 's/^vm\.swappiness.*/vm.swappiness=10/' "$SYSCTL_FILE"
@@ -75,7 +75,7 @@ else
 fi
 usermod -aG sudo "$APP_USER"
 
-SUDOERS_FILE=/etc/sudoers.d/90-ciondow
+SUDOERS_FILE=/etc/sudoers.d/90-cindow
 if [ ! -f "$SUDOERS_FILE" ]; then
   printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$APP_USER" > "$SUDOERS_FILE"
   chmod 440 "$SUDOERS_FILE"
