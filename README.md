@@ -28,7 +28,7 @@ npm run dev                        # http://localhost:3000
 
 ## 技术栈
 
-Next.js（App Router）+ TypeScript + Tailwind CSS + Prisma + SQLite（本地）/ PostgreSQL（生产）+ ffmpeg（转码）。
+Next.js（App Router）+ TypeScript + Tailwind CSS + Prisma + PostgreSQL + ffmpeg（转码）。
 
 ## 目录
 
