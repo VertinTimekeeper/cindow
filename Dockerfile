@@ -2,7 +2,7 @@
 #
 # Cindow 生产镜像。app 与 worker 用同一个镜像，靠启动命令区分（见 deploy/docker-compose.prod.yml）：
 #   app    -> 用本文件最后的 CMD：next start
-#   worker -> 由 compose 覆盖 command：npx tsx scripts/sweeper.ts
+#   worker -> 由 compose 覆盖 command：npx tsx scripts/transcode-worker.ts
 # 所以最终层必须同时具备：Next 运行期依赖、Prisma 生成的 client、tsx、scripts/ 与 src/。
 #
 # 阶段：
@@ -11,7 +11,7 @@
 #   builder prisma generate + next build，产出 .next 与生成的 client
 #   runtime 只装生产依赖，烧入 .next、public、生成的 Prisma client、tsx 与 worker 脚本
 #
-# 注意：prisma/schema.prisma 当前 provider 是 sqlite（生产切 PG 的双 schema 问题尚未裁决）。
+# 注意：prisma/schema.prisma 的 provider 是 postgresql（连接串由 DATABASE_URL 提供）。
 # 本文件不碰 schema，只在容器内按现有 schema 执行 prisma generate。
 
 FROM node:22-bookworm-slim AS base

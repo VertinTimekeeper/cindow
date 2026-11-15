@@ -22,6 +22,21 @@ prisma/*.db-journal
 storage/
 !storage/.gitkeep
 
+# 媒体目录与备份产物（体积大且含隐私，不入库）
+media/
+backup/
+*.dump
+
+# 测试与覆盖率产物
+coverage/
+test-results/
+playwright-report/
+
+# 本地调试用的 cookie jar（含会话与 MFA 挑战凭据，绝不入库）
+jC.txt
+jD.txt
+m2.txt
+
 # OS / editor
 .DS_Store
 Thumbs.db

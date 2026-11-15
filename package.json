@@ -8,10 +8,17 @@
     "start": "next start",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "setup": "prisma db push && bash scripts/make-sample-media.sh && tsx prisma/seed.ts",
+    "rss:seed": "tsx prisma/seed-rss.ts",
+    "rss:fetch": "tsx scripts/rss-fetch.ts",
+    "worker:transcode": "tsx scripts/transcode-worker.ts",
+    "setup": "prisma migrate deploy && prisma generate && bash scripts/make-sample-media.sh && tsx prisma/seed.ts",
     "media:sample": "bash scripts/make-sample-media.sh",
     "media:reconcile": "tsx scripts/reconcile-media.ts",
-    "media:sweeper": "tsx scripts/sweeper.ts"
+    "media:purge": "tsx scripts/purge-deleted.ts",
+    "test": "vitest run --config tests/vitest.config.mts",
+    "test:watch": "vitest --config tests/vitest.config.mts",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "audit:schema": "node scripts/audit-schema.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
@@ -31,7 +38,8 @@
     "postcss": "^8.5.0",
     "prisma": "6.19.3",
     "tailwindcss": "4.3.5",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.0"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
