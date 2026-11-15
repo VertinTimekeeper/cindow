@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # 构建期用的占位数据库，仅用于本地 SQLite 结构同步，不连接外部服务
-  DATABASE_URL: "file:./dev.db"
+  # 构建期连 CI 自己的 PostgreSQL 服务（见 jobs.typecheck-build.services），不再用 SQLite
+  DATABASE_URL: "postgresql://ciondow:ciondow@127.0.0.1:5432/ciondow?connection_limit=5"
   MEDIA_ROOT: "./storage/media"
 
 jobs:
@@ -24,6 +24,20 @@ jobs:
     # 注意：jobs.<id>.name 必须与 docs/branch-protection.md 里的 required status check 一致
     name: typecheck-build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ciondow
+          POSTGRES_PASSWORD: ciondow
+          POSTGRES_DB: ciondow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ciondow -d ciondow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -42,8 +56,8 @@ jobs:
       - name: 生成 Prisma Client
         run: npx prisma generate
 
-      - name: 准备本地 SQLite 结构
-        run: npx prisma db push --skip-generate
+      - name: 应用数据库迁移
+        run: npx prisma migrate deploy --skip-generate
 
       - name: 类型检查
         run: npx tsc --noEmit

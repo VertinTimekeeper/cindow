@@ -95,8 +95,9 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - /var/data/cindow/pgdata:/var/lib/postgresql/data
-      # 仅首次初始化（数据目录为空）时执行；已建库不会重跑
-      - ../db/schema.postgres.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      # 结构不由 initdb 脚本创建：schema 的唯一真源是 prisma/migrations（PostgreSQL baseline）。
+      # 首次部署先在本机执行 npx prisma migrate deploy 指向这个库，再起 app；
+      # 旧草案 db/schema.postgres.sql 用的是 snake_case + uuid，与 Prisma 模型不一致，已不再挂载。
     # ---- 1 GB 机型参数（默认启用）----
     command:
       - postgres

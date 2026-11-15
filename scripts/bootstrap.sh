@@ -168,14 +168,15 @@ DATABASE_URL="${DATABASE_URL:-$ENV_DATABASE_URL}"
 
 if [ -z "$DATABASE_URL" ]; then
   warn "未找到 DATABASE_URL，数据库初始化这一步会跳过"
-  hint "在 .env 里写：DATABASE_URL=\"file:./dev.db\""
+  hint "在 .env 里写：DATABASE_URL=\"postgresql://ciondow:ciondow@127.0.0.1:5432/ciondow?connection_limit=5\""
+  hint "本地库先起来：docker compose up -d db"
+elif [ "${DATABASE_URL#postgres}" = "$DATABASE_URL" ]; then
+  warn "DATABASE_URL 不是 PostgreSQL 连接串；本项目已不再维护 SQLite 分支"
+  hint "改成 postgresql://... 后重跑，本地库用 docker compose up -d db 起"
+  DB_KIND="invalid"
 else
-  case "$DATABASE_URL" in
-    postgres://*|postgresql://*) DB_KIND="postgres" ;;
-    file:*|*.db)                 DB_KIND="sqlite" ;;
-    *)                           DB_KIND="sqlite" ;;
-  esac
-  ok "数据库类型：${DB_KIND}"
+  DB_KIND="postgres"
+  ok "数据库类型：postgres"
 fi
 
 # ---------------------------------------------------------------- 7. 初始化数据库
@@ -183,37 +184,27 @@ if [ "${CINDOW_SKIP_DB}" = "1" ]; then
   warn "CINDOW_SKIP_DB=1，跳过数据库初始化"
 elif [ -z "${DATABASE_URL:-}" ]; then
   warn "跳过数据库初始化（缺少 DATABASE_URL）"
+elif [ "${DB_KIND:-}" = "invalid" ]; then
+  warn "跳过数据库初始化（连接串不是 PostgreSQL）"
 else
   info "初始化数据库"
 
-  if [ "$DB_KIND" = "postgres" ]; then
-    if [ -d prisma/migrations ]; then
-      if npx prisma migrate deploy; then
-        ok "prisma migrate deploy 完成"
-      else
-        warn "migrate deploy 失败（检查连接串与网络）；未自动改库"
-      fi
+  if [ -d prisma/migrations ]; then
+    if npx prisma migrate deploy; then
+      ok "prisma migrate deploy 完成"
     else
-      warn "PostgreSQL 环境下还没有 prisma/migrations"
-      hint "首次上生产前建议：npx prisma migrate dev --name init，并提交 prisma/migrations/"
-      hint "临时对齐结构（开发库才可用）：npx prisma db push"
-      if [ "${CINDOW_ALLOW_DB_PUSH:-0}" = "1" ]; then
-        npx prisma db push || warn "db push 失败"
-      fi
+      warn "migrate deploy 失败；确认本地库已起：docker compose up -d db && docker compose ps"
     fi
   else
-    if npx prisma db push; then
-      ok "SQLite 结构已同步（prisma/dev.db）"
-    else
-      warn "prisma db push 失败，请检查 .env 的 DATABASE_URL"
-    fi
+    warn "缺少 prisma/migrations，无法应用结构"
+    hint "本仓库应包含 baseline 迁移；若被删掉，用 npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script 重建"
+  fi
 
-    if [ "$CINDOW_SEED" != "0" ]; then
-      if npx tsx prisma/seed.ts; then
-        ok "演示数据就绪"
-      else
-        warn "种子写入失败（通常是库已被占用或有历史数据），可手动执行：npm run db:seed"
-      fi
+  if [ "$CINDOW_SEED" != "0" ]; then
+    if npx tsx prisma/seed.ts; then
+      ok "演示数据就绪"
+    else
+      warn "种子写入失败（通常是库已被占用或有历史数据），可手动执行：npm run db:seed"
     fi
   fi
 fi

@@ -1,13 +1,17 @@
-// Cindow 数据模型 —— 本地骨架（SQLite）
-// 生产环境目标为 PostgreSQL，字段级设计草案见 db/schema.postgres.sql
-// SQLite 限制：不支持 enum / Json / 数组，因此统一用 String 存枚举与 JSON 字符串
+// Cindow 数据模型 —— 唯一 schema，PostgreSQL
+//
+// 本地开发与生产用同一套 schema，只有连接串不同（本地连 compose 起的 PG 容器）。
+// 之前维护「本地 SQLite + 生产 PostgreSQL」两条分支的做法已于本轮废弃，
+// 原因与代价见 docs/decisions.md「数据库只保留 PostgreSQL 一套 schema」。
+//
+// 时间列统一 @db.Timestamptz(3)：带时区、毫秒精度，避免本地与生产行为不一致。
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -19,10 +23,13 @@ model User {
   passwordHash String
   avatarUrl    String?
   bio          String?
-  // user | creator | admin
-  role         String   @default("user")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  // USER | CREATOR | ADMIN
+  role         String   @default("USER")
+  // 预留两步验证字段：本轮只落库，不接登录流程
+  totpSecret   String?  @map("totp_secret")
+  totpEnabled  Boolean  @default(false) @map("totp_enabled")
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
   videos    Video[]
   comments  Comment[]
@@ -31,8 +38,8 @@ model User {
   likes     VideoLike[]
   coins     Coin[]
   favorites Favorite[]
-  following Follow[]      @relation("follower")
-  followers Follow[]      @relation("following")
+  following Follow[]       @relation("follower")
+  followers Follow[]       @relation("following")
   history   WatchHistory[]
   reports   Report[]
 }
@@ -41,8 +48,8 @@ model Session {
   id        String   @id // 随机 token，放在 httpOnly Cookie 里
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
 }
@@ -72,20 +79,25 @@ model VideoTag {
 }
 
 model Video {
-  id          String  @id @default(cuid())
+  id          String    @id @default(cuid())
   authorId    String
-  author      User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   title       String
-  description String  @default("")
+  description String    @default("")
   coverUrl    String?
-  durationSec Int     @default(0)
+  durationSec Int       @default(0)
   // processing | published | rejected | draft
-  status      String  @default("processing")
+  status      String    @default("processing")
   // public | unlisted | private
-  visibility  String  @default("public")
+  visibility  String    @default("public")
   categoryId  String?
   category    Category? @relation(fields: [categoryId], references: [id])
-  isOriginal  Boolean @default(true)
+  isOriginal  Boolean   @default(true)
+  // 管理员隐藏：只影响可见性，不动文件与转码状态
+  isHidden    Boolean   @default(false) @map("is_hidden")
+  // 软删除：行保留 30 天供审计，媒体路由对这类视频返回 404
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   viewCount     Int @default(0)
   likeCount     Int @default(0)
@@ -94,9 +106,9 @@ model Video {
   commentCount  Int @default(0)
   danmakuCount  Int @default(0)
 
-  createdAt   DateTime  @default(now())
-  publishedAt DateTime?
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
   sources   VideoSource[]
   tags      VideoTag[]
@@ -106,7 +118,10 @@ model Video {
   coins     Coin[]
   favorites Favorite[]
   history   WatchHistory[]
+  reports   Report[]
 
+  // 游标分页固定按 (createdAt DESC, id DESC)，该唯一键即游标与索引
+  @@unique([createdAt, id])
   @@index([status, publishedAt])
   @@index([categoryId])
   @@index([authorId])
@@ -138,8 +153,8 @@ model Comment {
   replies   Comment[] @relation("replies")
   content   String
   likeCount Int       @default(0)
-  createdAt DateTime  @default(now())
-  deletedAt DateTime?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
 
   @@index([videoId, createdAt])
 }
@@ -156,7 +171,7 @@ model Danmaku {
   // scroll | top | bottom
   mode      String   @default("scroll")
   fontSize  Int      @default(24)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([videoId, timeSec])
 }
@@ -166,7 +181,7 @@ model VideoLike {
   videoId   String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([userId, videoId])
 }
@@ -178,7 +193,7 @@ model Coin {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
   amount    Int      @default(1)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([userId, videoId])
 }
@@ -188,7 +203,7 @@ model Favorite {
   videoId   String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([userId, videoId])
 }
@@ -198,7 +213,7 @@ model Follow {
   followingId String
   follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
   following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([followerId, followingId])
 }
@@ -210,7 +225,7 @@ model WatchHistory {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   video       Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
   progressSec Int      @default(0)
-  updatedAt   DateTime @updatedAt
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
   @@id([userId, videoId])
 }
@@ -220,13 +235,16 @@ model Report {
   // video | comment | user
   targetType String
   targetId   String
+  // 视频举报的结构化外键；视频被删后置空，举报记录仍然保留
+  videoId    String?  @map("video_id")
+  video      Video?   @relation(fields: [videoId], references: [id], onDelete: SetNull)
   reporterId String
   reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
   reason     String
   detail     String?
   // pending | handled | dismissed
   status     String   @default("pending")
-  createdAt  DateTime @default(now())
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([status, createdAt])
 }

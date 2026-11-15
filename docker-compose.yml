@@ -1,0 +1,36 @@
+# 本地开发用的 PostgreSQL（与 deploy/docker-compose.prod.yml 分开，互不影响）
+#
+# 用法：
+#   docker compose up -d db          # 起库，等 healthcheck 变 healthy
+#   docker compose ps                # 确认状态
+#   docker compose logs -f db        # 看出问题的地方
+#   docker compose down              # 停库（数据保留在命名卷里）
+#   docker compose down -v           # 连数据一起删（重置本地库）
+#
+# 只映射到 127.0.0.1，不对局域网暴露；端口改成 5433 可避开本机已有的 PG。
+
+name: cindow-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ciondow
+      POSTGRES_PASSWORD: ciondow
+      POSTGRES_DB: ciondow
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # 命名卷：macOS 上用 bind mount 容易遇到 UID 权限问题
+      - cindow-dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ciondow -d ciondow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  cindow-dev-pgdata:
