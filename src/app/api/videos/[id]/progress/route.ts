@@ -32,6 +32,15 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   });
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
 
+  // 关掉观看历史后不再写入新记录；已有记录保留（不主动清空），重新打开后从旧进度继续
+  const prefs = await prisma.user.findUniqueOrThrow({
+    where: { id: viewer.id },
+    select: { historyEnabled: true },
+  });
+  if (!prefs.historyEnabled) {
+    return ok({ videoId: id, recorded: false }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   // 进度不超过视频时长；durationSec 为 0（未探测到）时不设上限
   const progressSec = video.durationSec > 0 ? Math.min(Math.floor(raw), video.durationSec) : Math.floor(raw);
 
@@ -43,7 +52,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   });
 
   return ok(
-    { videoId: id, progressSec: row.progressSec, updatedAt: row.updatedAt },
+    { videoId: id, progressSec: row.progressSec, updatedAt: row.updatedAt, recorded: true },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

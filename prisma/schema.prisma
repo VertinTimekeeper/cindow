@@ -16,23 +16,29 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  username     String   @unique
-  displayName  String
-  passwordHash String
-  avatarUrl    String?
-  bio          String?
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  username           String   @unique
+  displayName        String
+  passwordHash       String
+  avatarUrl          String?
+  bio                String?
   // USER | CREATOR | ADMIN
-  role         String   @default("USER")
-  // 预留两步验证字段：本轮只落库，不接登录流程
-  totpSecret   String?  @map("totp_secret")
-  totpEnabled  Boolean  @default(false) @map("totp_enabled")
+  role               String   @default("USER")
+  // 两步验证：密钥在绑定校验通过后才落库；恢复码只存 HMAC 哈希，明文只在生成那一次返回
+  totpSecret         String?  @map("totp_secret")
+  totpEnabled        Boolean  @default(false) @map("totp_enabled")
+  recoveryCodeHashes String[] @default([]) @map("recovery_code_hashes")
+  // 播放与隐私偏好（账号设置页读写，前端不直接改库）
+  historyEnabled     Boolean  @default(true) @map("history_enabled")
+  defaultQuality     String   @default("auto") @map("default_quality") // auto | 720p | 480p
+  autoplayNext       Boolean  @default(true) @map("autoplay_next")
+  danmakuEnabled     Boolean  @default(true) @map("danmaku_enabled")
   // 账号软删：行与公开内容保留，身份转墓碑；私有子表由注销流程清空。
   // 列表与个人域接口必须过滤，避免已注销账号继续出现在关注/粉丝/作者位。
-  isDeleted    Boolean  @default(false) @map("is_deleted")
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  isDeleted          Boolean  @default(false) @map("is_deleted")
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
 
   videos     Video[]
   comments   Comment[]

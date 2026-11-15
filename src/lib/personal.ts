@@ -64,6 +64,8 @@ export function decodeActionCursor(raw: string | null | undefined): { t: Date; i
 
 /** 统一的每页条数：默认 20，上限 50 */
 export function pageLimit(raw: string | null): number {
+  // 注意 Number(null) === 0，不先判空会把「没传 limit」压成 1 条
+  if (raw === null || raw.trim() === "") return 20;
   const n = Number(raw);
   if (!Number.isFinite(n)) return 20;
   return Math.min(Math.max(Math.floor(n), 1), 50);

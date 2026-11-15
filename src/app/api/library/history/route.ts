@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
@@ -12,6 +13,11 @@ import {
 } from "@/lib/personal";
 
 export const runtime = "nodejs";
+
+/** 看到 95% 以上算看完；这个阈值只服务于「未看完」筛选，不写回进度 */
+const FINISHED_RATIO = 0.95;
+
+type HistoryRow = { videoId: string; progressSec: number; updatedAt: Date };
 
 /**
  * 观看历史。排序按进度写入时间（updatedAt）倒序 —— 个人库按用户动作时间的例外。
@@ -29,6 +35,13 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const limit = pageLimit(url.searchParams.get("limit"));
   const cursor = decodeActionCursor(url.searchParams.get("cursor"));
+  const unfinished = url.searchParams.get("filter") === "unfinished";
+
+  if (unfinished) {
+    const page = await listUnfinished(viewer.id, limit, cursor);
+    return ok(page, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const where = { userId: viewer.id, video: VISIBLE_VIDEO } as const;
 
   const [total, rows] = await Promise.all([
@@ -60,6 +73,73 @@ export async function GET(req: Request) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
+}
+
+/**
+ * 「未看完」= 进度 < 视频时长的 95%。这个条件要跨 WatchHistory.progressSec 与 Video.durationSec
+ * 比较，Prisma 的 where 表达不了，只能走原生 SQL。
+ *
+ * 与游标共存的方式：游标仍解析成 (t, id)，在 SQL 里展开成
+ *   updatedAt < t OR (updatedAt = t AND videoId < id)
+ * 与 orderBy(updatedAt desc, videoId desc) 完全对应，不依赖 OFFSET，所以翻页不会漏行。
+ * LIMIT 也走参数占位（$n），不是字符串拼接。
+ */
+async function listUnfinished(
+  userId: string,
+  limit: number,
+  cursor: { t: Date; id: string } | null,
+) {
+  const cursorSql = cursor
+    ? Prisma.sql`AND (h."updatedAt" < ${cursor.t} OR (h."updatedAt" = ${cursor.t} AND h."videoId" < ${cursor.id}))`
+    : Prisma.empty;
+
+  const baseWhere = Prisma.sql`
+    FROM "WatchHistory" h
+    JOIN "Video" v ON v.id = h."videoId"
+    JOIN "User" u ON u.id = v."authorId"
+    WHERE h."userId" = ${userId}
+      AND v.status = 'published'
+      AND v.is_hidden = false
+      AND v.is_deleted = false
+      AND u.is_deleted = false
+      AND v."durationSec" > 0
+      AND h."progressSec" < v."durationSec" * ${FINISHED_RATIO}
+  `;
+
+  const [countRows, rows] = await Promise.all([
+    prisma.$queryRaw<{ count: number }[]>(Prisma.sql`SELECT count(*)::int AS count ${baseWhere}`),
+    prisma.$queryRaw<HistoryRow[]>(Prisma.sql`
+      SELECT h."videoId", h."progressSec", h."updatedAt"
+      ${baseWhere}
+      ${cursorSql}
+      ORDER BY h."updatedAt" DESC, h."videoId" DESC
+      LIMIT ${limit + 1}
+    `),
+  ]);
+
+  const hasMore = rows.length > limit;
+  const slice = hasMore ? rows.slice(0, limit) : rows;
+  const last = slice[slice.length - 1];
+
+  // 卡片信息仍用 Prisma 取，保证与其它列表的字段形状一致
+  const videos = slice.length
+    ? await prisma.video.findMany({
+        where: { id: { in: slice.map((row) => row.videoId) }, ...VISIBLE_VIDEO },
+        select: VIDEO_CARD_SELECT,
+      })
+    : [];
+  const byId = new Map(videos.map((video) => [video.id, video]));
+
+  return {
+    total: countRows[0]?.count ?? 0,
+    items: slice.flatMap((row) => {
+      const video = byId.get(row.videoId);
+      return video
+        ? [{ ...toVideoCard(video), progressSec: row.progressSec, watchedAt: row.updatedAt }]
+        : [];
+    }),
+    nextCursor: hasMore && last ? encodeActionCursor(last.updatedAt, last.videoId) : null,
+  };
 }
 
 /**
