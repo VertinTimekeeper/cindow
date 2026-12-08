@@ -4,12 +4,12 @@ import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import {
-  VISIBLE_VIDEO,
   VIDEO_CARD_SELECT,
   decodeActionCursor,
   encodeActionCursor,
   pageLimit,
   toVideoCard,
+  visibleVideoWhere,
 } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 
@@ -49,11 +49,11 @@ async function handleGET(req: Request) {
   const unfinished = url.searchParams.get("filter") === "unfinished";
 
   if (unfinished) {
-    const page = await listUnfinished(viewer.id, limit, cursor);
+    const page = await listUnfinished(viewer, limit, cursor);
     return ok(page, { headers: { "Cache-Control": "no-store" } });
   }
 
-  const where = { userId: viewer.id, video: VISIBLE_VIDEO } as const;
+  const where = { userId: viewer.id, video: visibleVideoWhere(viewer) };
 
   const [total, rows] = await Promise.all([
     prisma.watchHistory.count({ where }),
@@ -98,7 +98,7 @@ async function handleGET(req: Request) {
  * LIMIT 也走参数占位（$n），不是字符串拼接。
  */
 async function listUnfinished(
-  userId: string,
+  viewer: { id: string; role: string },
   limit: number,
   cursor: { t: Date; id: string } | null,
 ) {
@@ -110,11 +110,12 @@ async function listUnfinished(
     FROM "WatchHistory" h
     JOIN "Video" v ON v.id = h."videoId"
     JOIN "User" u ON u.id = v."authorId"
-    WHERE h."userId" = ${userId}
+    WHERE h."userId" = ${viewer.id}
       AND v.status = 'published'
       AND v.is_hidden = false
       AND v.is_deleted = false
       AND u.is_deleted = false
+      AND (v.visibility <> 'private' OR v."authorId" = ${viewer.id} OR ${viewer.role} = 'ADMIN')
       AND v."durationSec" > 0
       AND h."progressSec" < v."durationSec" * ${FINISHED_RATIO}
   `;
@@ -137,7 +138,7 @@ async function listUnfinished(
   // 卡片信息仍用 Prisma 取，保证与其它列表的字段形状一致
   const videos = slice.length
     ? await prisma.video.findMany({
-        where: { id: { in: slice.map((row) => row.videoId) }, ...VISIBLE_VIDEO },
+        where: { id: { in: slice.map((row) => row.videoId) }, ...visibleVideoWhere(viewer) },
         select: VIDEO_CARD_SELECT,
       })
     : [];

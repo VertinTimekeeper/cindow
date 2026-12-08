@@ -4,7 +4,7 @@ import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { getEngagementState, likeVideo, unlikeVideo } from "@/lib/engagement";
 import { notifySafely } from "@/lib/notifications";
-import { VISIBLE_VIDEO } from "@/lib/personal";
+import { VISIBLE_VIDEO, isVideoVisibleTo } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
@@ -14,14 +14,6 @@ async function resolveVideo(videoId: string) {
     where: { id: videoId, ...VISIBLE_VIDEO },
     select: { id: true, authorId: true, visibility: true },
   });
-}
-
-/** 与 /watch/[id] 同口径：private 仅作者与管理员可见，其他人按「不存在」处理 */
-function isVisibleTo(
-  video: { visibility: string; authorId: string },
-  viewer: { id: string; role: string },
-) {
-  return video.visibility !== "private" || video.authorId === viewer.id || viewer.role === "ADMIN";
 }
 
 /**
@@ -41,7 +33,7 @@ async function handlePOST(_req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
   const video = await resolveVideo(id);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
-  if (!isVisibleTo(video, viewer)) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, viewer)) return apiError(404, "NOT_FOUND", "视频不存在");
 
   const result = await likeVideo(viewer.id, id);
 
@@ -73,7 +65,7 @@ async function handleDELETE(_req: Request, ctx: { params: Promise<{ id: string }
   const { id } = await ctx.params;
   const video = await resolveVideo(id);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
-  if (!isVisibleTo(video, viewer)) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, viewer)) return apiError(404, "NOT_FOUND", "视频不存在");
 
   const result = await unlikeVideo(viewer.id, id);
   return ok(
@@ -94,7 +86,7 @@ async function handleGET(_req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   const video = await resolveVideo(id);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
-  if (!isVisibleTo(video, viewer)) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, viewer)) return apiError(404, "NOT_FOUND", "视频不存在");
 
   const state = await getEngagementState(viewer.id, id);
   return ok(

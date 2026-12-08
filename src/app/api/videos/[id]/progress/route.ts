@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok, readJson } from "@/lib/http";
-import { VISIBLE_VIDEO } from "@/lib/personal";
+import { visibleVideoWhere } from "@/lib/personal";
 import { readWatchProgress, writeWatchProgress } from "@/lib/watch";
 import { withRouteLog } from "@/lib/route-log";
 
@@ -11,9 +11,9 @@ export const runtime = "nodejs";
 /** 看到 95% 以上视为看完；只用于读侧的 finished 标记，不写回进度 */
 const FINISHED_RATIO = 0.95;
 
-async function resolveVideo(videoId: string) {
+async function resolveVideo(videoId: string, viewer: { id: string; role: string }) {
   return prisma.video.findFirst({
-    where: { id: videoId, ...VISIBLE_VIDEO },
+    where: { id: videoId, ...visibleVideoWhere(viewer) },
     select: { id: true, durationSec: true },
   });
 }
@@ -32,7 +32,7 @@ async function handleGET(_req: Request, ctx: { params: Promise<{ id: string }> }
   }
 
   const { id } = await ctx.params;
-  const video = await resolveVideo(id);
+  const video = await resolveVideo(id, viewer);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
 
   const prefs = await prisma.user.findUniqueOrThrow({
@@ -87,7 +87,7 @@ async function handlePUT(req: Request, ctx: { params: Promise<{ id: string }> })
   const raw = typeof body.progressSec === "number" ? body.progressSec : Number(body.progressSec);
   if (!Number.isFinite(raw) || raw < 0) return apiError(400, "INVALID_INPUT", "progressSec 需要是非负数");
 
-  const video = await resolveVideo(id);
+  const video = await resolveVideo(id, viewer);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
 
   // 关掉观看历史后不再写入新记录；已有记录保留（不主动清空），重新打开后从旧进度继续

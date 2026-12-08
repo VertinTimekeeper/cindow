@@ -2,15 +2,15 @@ import { prisma } from "@/lib/db";
 import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
-import { VISIBLE_VIDEO } from "@/lib/personal";
+import { visibleVideoWhere } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 
 export const runtime = "nodejs";
 
 /** 收藏 / 取消收藏：只作用在自己身上，视频必须当前可见 */
-async function resolveVideo(videoId: string) {
+async function resolveVideo(videoId: string, viewer: { id: string; role: string }) {
   return prisma.video.findFirst({
-    where: { id: videoId, ...VISIBLE_VIDEO },
+    where: { id: videoId, ...visibleVideoWhere(viewer) },
     select: { id: true },
   });
 }
@@ -25,7 +25,7 @@ async function handlePOST(_req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   const { id } = await ctx.params;
-  const video = await resolveVideo(id);
+  const video = await resolveVideo(id, viewer);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
 
   const existing = await prisma.favorite.findUnique({

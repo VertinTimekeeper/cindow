@@ -3,12 +3,12 @@ import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok, readJson, str } from "@/lib/http";
 import {
-  VISIBLE_VIDEO,
   VIDEO_CARD_SELECT,
   decodeActionCursor,
   encodeActionCursor,
   pageLimit,
   toVideoCard,
+  visibleVideoWhere,
 } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 
@@ -27,7 +27,7 @@ async function handleGET(req: Request) {
   const url = new URL(req.url);
   const limit = pageLimit(url.searchParams.get("limit"));
   const cursor = decodeActionCursor(url.searchParams.get("cursor"));
-  const where = { userId: viewer.id, video: VISIBLE_VIDEO } as const;
+  const where = { userId: viewer.id, video: visibleVideoWhere(viewer) };
 
   const [total, rows] = await Promise.all([
     prisma.watchLater.count({ where }),
@@ -74,7 +74,10 @@ async function handlePOST(req: Request) {
   const videoId = str(body.videoId, 40);
   if (!videoId) return apiError(400, "INVALID_INPUT", "缺少 videoId");
 
-  const video = await prisma.video.findFirst({ where: { id: videoId, ...VISIBLE_VIDEO }, select: { id: true } });
+  const video = await prisma.video.findFirst({
+    where: { id: videoId, ...visibleVideoWhere(viewer) },
+    select: { id: true },
+  });
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
 
   await prisma.watchLater.createMany({

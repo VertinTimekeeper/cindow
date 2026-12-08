@@ -11,6 +11,7 @@ import {
   listVideoComments,
 } from "@/lib/comments";
 import { notifySafely } from "@/lib/notifications";
+import { isVideoVisibleTo } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 
 const USER_SELECT = { username: true, displayName: true, avatarUrl: true } as const;
@@ -19,7 +20,7 @@ const USER_SELECT = { username: true, displayName: true, avatarUrl: true } as co
 async function findCommentableVideo(videoId: string) {
   return prisma.video.findFirst({
     where: { id: videoId, status: "published", isHidden: false, isDeleted: false },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, visibility: true },
   });
 }
 
@@ -47,6 +48,7 @@ async function handleGET(req: Request) {
 
   const video = await findCommentableVideo(videoId);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, user)) return apiError(404, "NOT_FOUND", "视频不存在");
 
   // 带 parentId 即为「查看更多回复」：只返回该根评论下的一段回复，不带根列表
   const parentId = searchParams.get("parentId");
@@ -95,6 +97,7 @@ async function handlePOST(req: Request) {
 
   const video = await findCommentableVideo(videoId);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, user)) return apiError(404, "NOT_FOUND", "视频不存在");
 
   let replyToUserId: string | null = null;
   if (parentId) {

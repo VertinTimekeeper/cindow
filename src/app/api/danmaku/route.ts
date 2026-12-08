@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok, readJson } from "@/lib/http";
+import { isVideoVisibleTo } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 import {
   DANMAKU_MAX_LENGTH,
@@ -46,14 +47,6 @@ async function findPlayableVideo(videoId: string) {
   });
 }
 
-/** 与 /watch/[id] 同口径：private 仅作者与管理员可见，其他人按「不存在」处理 */
-function isVisibleTo(
-  video: { visibility: string; authorId: string },
-  user: { id: string; role: string },
-) {
-  return video.visibility !== "private" || video.authorId === user.id || user.role === "ADMIN";
-}
-
 function readWindow(searchParams: URLSearchParams) {
   const fromRaw = Number(searchParams.get("from"));
   const toRaw = Number(searchParams.get("to"));
@@ -75,7 +68,7 @@ async function handleGET(req: Request) {
 
   const video = await findPlayableVideo(videoId);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
-  if (!isVisibleTo(video, user)) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, user)) return apiError(404, "NOT_FOUND", "视频不存在");
 
   const { from, to } = readWindow(searchParams);
 
@@ -118,7 +111,7 @@ async function handlePOST(req: Request) {
 
   const video = await findPlayableVideo(videoId);
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
-  if (!isVisibleTo(video, user)) return apiError(404, "NOT_FOUND", "视频不存在");
+  if (!isVideoVisibleTo(video, user)) return apiError(404, "NOT_FOUND", "视频不存在");
   if (video.durationSec > 0 && timeSec > video.durationSec + 0.5) {
     return apiError(400, "INVALID_INPUT", "弹幕时间点超出视频时长");
   }

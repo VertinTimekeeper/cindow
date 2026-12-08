@@ -3,12 +3,12 @@ import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import {
-  VISIBLE_VIDEO,
   VIDEO_CARD_SELECT,
   decodeActionCursor,
   encodeActionCursor,
   pageLimit,
   toVideoCard,
+  visibleVideoWhere,
 } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
 
@@ -31,7 +31,7 @@ async function handleGET(req: Request) {
   const limit = pageLimit(url.searchParams.get("limit"));
   const cursor = decodeActionCursor(url.searchParams.get("cursor"));
 
-  const where = { userId: viewer.id, video: VISIBLE_VIDEO } as const;
+  const where = { userId: viewer.id, video: visibleVideoWhere(viewer) };
 
   const [total, rows] = await Promise.all([
     prisma.favorite.count({ where }),

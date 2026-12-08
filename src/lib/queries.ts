@@ -248,7 +248,8 @@ export async function getVideoDetail(id: string, viewerId?: string) {
   const video = await prisma.video.findFirst({
     where: { id, isHidden: false, isDeleted: false },
     include: {
-      author: true,
+      // 只取页面真正需要的作者字段，避免把 email / passwordHash 等带进详情对象
+      author: { select: { username: true, displayName: true, avatarUrl: true } },
       category: true,
       sources: { orderBy: { height: "desc" } },
       tags: { include: { tag: true } },

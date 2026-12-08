@@ -30,6 +30,27 @@ export const VISIBLE_VIDEO: Prisma.VideoWhereInput = {
   author: { isDeleted: false },
 };
 
+/**
+ * 在通用可见性上叠加 private 的查看者判断：private 仅作者与管理员可见。
+ * 收藏、历史、稍后再看、评论、点赞、投币、弹幕、播放进度统一走这一口径，
+ * 避免某个接口漏掉 visibility 后靠 id 猜出私有稿件的存在。
+ */
+export function visibleVideoWhere(viewer: { id: string; role: string }): Prisma.VideoWhereInput {
+  if (viewer.role === "ADMIN") return { ...VISIBLE_VIDEO };
+  return {
+    ...VISIBLE_VIDEO,
+    OR: [{ visibility: { not: "private" } }, { authorId: viewer.id }],
+  };
+}
+
+/** 已取回 video 行时的同一判断；非 private 一律可见 */
+export function isVideoVisibleTo(
+  video: { visibility: string; authorId: string },
+  viewer: { id: string; role: string },
+): boolean {
+  return video.visibility !== "private" || video.authorId === viewer.id || viewer.role === "ADMIN";
+}
+
 /** 列表封面统一换签名后的 thumb 地址（媒体路由强制校验签名，版本号直接用查询带回的 Video.media_version） */
 export async function toVideoCard(video: VideoCard) {
   const { mediaVersion, ...card } = video;

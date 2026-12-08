@@ -39,8 +39,19 @@ async function signedMediaUrl(mediaUrl: string | null): Promise<string | null> {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const video = await getVideoDetail(id);
-  if (!video) return { title: "视频不存在" };
+  const viewer = await getCurrentUser();
+  const video = await getVideoDetail(id, viewer?.id);
+  if (!video) return { title: "视频不存在", robots: { index: false, follow: false } };
+
+  // 与页面正文同一套可见性：未发布、私有稿件不把标题/简介/封面写进公开的 meta 与 OG
+  const isOwner = viewer?.id === video.authorId;
+  const isAdmin = viewer?.role === "ADMIN";
+  const canView = (video.status === "published" || isOwner || isAdmin) &&
+    (video.visibility !== "private" || isOwner || isAdmin);
+  if (!canView) {
+    return { title: "视频不存在", robots: { index: false, follow: false } };
+  }
+  const noindex = video.status !== "published" || video.visibility === "private";
 
   const title = video.title;
   const description = metaDescription(
@@ -64,6 +75,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return {
     title,
     description,
+    ...(noindex ? { robots: { index: false, follow: false } } : {}),
     ...socialMetadata({
       title,
       description,
