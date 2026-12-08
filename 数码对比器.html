@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数码产品对比器</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--danger:#e8463a;--danger-soft:#fdeceb;
+    --radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:900px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);margin:0 0 26px;}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px;}
+  .panel h2{font-size:14px;font-weight:600;margin:0 0 12px;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-family:var(--font);font-size:13px;padding:6px 13px;border-radius:999px;cursor:pointer;transition:all .12s;}
+  .chip:hover{border-color:var(--brand);color:var(--brand);}
+  .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .table-wrap{overflow-x:auto;}
+  table.cmp{width:100%;border-collapse:collapse;font-size:13px;min-width:560px;}
+  table.cmp th,table.cmp td{border-bottom:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:middle;}
+  table.cmp th{font-weight:500;font-size:12px;color:var(--text-muted);}
+  table.cmp th.dim-col{width:150px;}
+  .cname{width:110px;font-family:var(--font);font-size:13px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-muted);color:var(--text);}
+  .rm{border:none;background:none;color:var(--text-muted);font-size:11px;cursor:pointer;padding:2px 4px;}
+  .rm:hover{color:var(--danger);}
+  .dim-name{font-size:13px;margin-bottom:4px;}
+  .dim-cell{width:150px;}
+  .dim-cell input[type=range]{width:100px;vertical-align:middle;accent-color:var(--brand);}
+  .wv{font-size:12px;color:var(--text-muted);margin-left:6px;}
+  select.score{font-family:var(--font);font-size:13px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);}
+  .add{margin-top:12px;border:1px dashed var(--border);background:var(--surface);color:var(--brand);font-family:var(--font);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;}
+  .add:hover{border-color:var(--brand);}
+  .row-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:10px;}
+  .reset{border:none;background:none;color:var(--text-muted);font-family:var(--font);font-size:12px;cursor:pointer;text-decoration:underline;}
+  .result{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+  .result:last-child{border-bottom:none;}
+  .rank{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface-muted);color:var(--text-muted);font-size:12px;display:flex;align-items:center;justify-content:center;}
+  .result.top .rank{background:var(--brand);color:#fff;}
+  .rname{flex:none;width:110px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rbar{flex:1;height:9px;background:var(--surface-muted);border-radius:999px;overflow:hidden;}
+  .rbar i{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width .25s;}
+  .rpct{flex:none;width:56px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;}
+  .badge{font-size:10px;color:#fff;background:var(--brand);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:middle;}
+  .hint{font-size:12px;color:var(--text-muted);margin-top:10px;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:32px;}
+  @media (max-width:600px){
+    .wrap{padding:26px 14px 60px;}
+    h1{font-size:24px;}
+    .rname{width:80px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">PRODUCT COMPARATOR</p>
+  <h1>数码产品对比器</h1>
+  <p class="lead">把候选填进来，按你的重视程度加权，让选择从“感觉”变成“算出来”。</p>
+
+  <div class="panel">
+    <h2>品类</h2>
+    <div class="chips" id="catChips"></div>
+  </div>
+
+  <div class="panel">
+    <h2>逐项打分（1 差 · 3 合格 · 5 优秀）</h2>
+    <div class="table-wrap"><table class="cmp" id="cmpTable"></table></div>
+    <div class="row-actions">
+      <button class="add" id="addBtn" type="button">+ 添加候选</button>
+      <button class="reset" id="resetBtn" type="button">清空并重置</button>
+    </div>
+    <p class="hint">滑杆是该维度的重要程度：5 表示你最在意。</p>
+  </div>
+
+  <div class="panel">
+    <h2>加权结果</h2>
+    <div id="results"></div>
+  </div>
+
+  <footer>打分靠判断，权重靠诚实 · 结果只是帮你把取舍说清楚</footer>
+</div>
+
+<script>
+(function(){
+  var PRESETS = {
+    '通用': ['性能','体验','续航','便携','价格','售后'],
+    '手机': ['性能','屏幕','续航','便携','影像','系统'],
+    '平板': ['性能','屏幕','手写','便携','生态','价格'],
+    '耳机': ['音质','降噪','佩戴','续航','延迟','价格'],
+    '笔记本':['性能','屏幕','续航','便携','接口','售后']
+  };
+  var KEY = 'tech_compare_v1';
+
+  function defaultState(){
+    return {
+      cat: '通用',
+      weights: [3,3,3,3,3,3],
+      candidates: [
+        {name:'候选 A', scores:[3,3,3,3,3,3]},
+        {name:'候选 B', scores:[3,3,3,3,3,3]},
+        {name:'候选 C', scores:[3,3,3,3,3,3]}
+      ]
+    };
+  }
+
+  var state = load();
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return defaultState();
+      var o = JSON.parse(raw);
+      if(!o || !o.cat || !PRESETS[o.cat] || !Array.isArray(o.candidates) || !o.candidates.length) return defaultState();
+      if(!Array.isArray(o.weights) || o.weights.length !== 6) o.weights = [3,3,3,3,3,3];
+      return o;
+    }catch(e){ return defaultState(); }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  var catChips = document.getElementById('catChips');
+  var table = document.getElementById('cmpTable');
+  var resultsEl = document.getElementById('results');
+  var addBtn = document.getElementById('addBtn');
+  var resetBtn = document.getElementById('resetBtn');
+
+  function renderChips(){
+    catChips.innerHTML = '';
+    Object.keys(PRESETS).forEach(function(c){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (c === state.cat ? ' active' : '');
+      b.textContent = c;
+      b.addEventListener('click', function(){
+        state.cat = c;
+        save();
+        renderChips(); renderTable(); compute();
+      });
+      catChips.appendChild(b);
+    });
+  }
+
+  function renderTable(){
+    var dims = PRESETS[state.cat];
+    var html = '<thead><tr><th class="dim-col">维度 / 权重</th>';
+    state.candidates.forEach(function(c, i){
+      html += '<th><input class="cname" data-i="' + i + '" value="' + esc(c.name) + '">';
+      if(state.candidates.length > 1){
+        html += '<button class="rm" data-i="' + i + '" type="button">移除</button>';
+      }
+      html += '</th>';
+    });
+    html += '</tr></thead><tbody>';
+
+    dims.forEach(function(d, di){
+      html += '<tr><td class="dim-cell"><div class="dim-name">' + d + '</div>' +
+        '<input type="range" min="1" max="5" step="1" data-w="' + di + '" value="' + state.weights[di] + '">' +
+        '<span class="wv">' + state.weights[di] + '</span></td>';
+      state.candidates.forEach(function(c, ci){
+        html += '<td><select class="score" data-c="' + ci + '" data-d="' + di + '">';
+        for(var v=1; v<=5; v++){
+          html += '<option value="' + v + '"' + (c.scores[di] === v ? ' selected' : '') + '>' + v + '</option>';
+        }
+        html += '</select></td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+    table.innerHTML = html;
+    addBtn.style.display = state.candidates.length >= 5 ? 'none' : '';
+  }
+
+  function compute(){
+    var dims = PRESETS[state.cat];
+    var maxPer = 0;
+    dims.forEach(function(_, di){ maxPer += state.weights[di] * 5; });
+    var scored = state.candidates.map(function(c, i){
+      var sum = 0;
+      dims.forEach(function(_, di){ sum += state.weights[di] * c.scores[di]; });
+      return {i:i, name:c.name || ('候选 ' + (i+1)), pct: maxPer > 0 ? sum / maxPer * 100 : 0};
+    });
+    scored.sort(function(a,b){ return b.pct - a.pct; });
+
+    var html = '';
+    scored.forEach(function(s, rank){
+      var top = rank === 0;
+      html += '<div class="result' + (top ? ' top' : '') + '">' +
+        '<span class="rank">' + (rank + 1) + '</span>' +
+        '<span class="rname">' + esc(s.name) + (top ? '<span class="badge">推荐</span>' : '') + '</span>' +
+        '<span class="rbar"><i style="width:' + s.pct.toFixed(1) + '%"></i></span>' +
+        '<span class="rpct">' + s.pct.toFixed(0) + ' 分</span>' +
+      '</div>';
+    });
+    resultsEl.innerHTML = html;
+  }
+
+  table.addEventListener('input', function(e){
+    var t = e.target;
+    if(t.classList.contains('cname')){
+      var i = Number(t.dataset.i);
+      state.candidates[i].name = t.value;
+      save(); compute();
+    } else if(t.type === 'range'){
+      var di = Number(t.dataset.w);
+      state.weights[di] = Number(t.value);
+      var wv = t.parentNode.querySelector('.wv');
+      if(wv) wv.textContent = t.value;
+      save(); compute();
+    }
+  });
+
+  table.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.classList.contains('score')){
+      var ci = Number(t.dataset.c);
+      var di = Number(t.dataset.d);
+      state.candidates[ci].scores[di] = Number(t.value);
+      save(); compute();
+    }
+  });
+
+  table.addEventListener('click', function(e){
+    var t = e.target;
+    if(t.classList.contains('rm')){
+      if(state.candidates.length <= 1) return;
+      var i = Number(t.dataset.i);
+      state.candidates.splice(i, 1);
+      save(); renderTable(); compute();
+    }
+  });
+
+  addBtn.addEventListener('click', function(){
+    if(state.candidates.length >= 5) return;
+    var letter = String.fromCharCode(65 + state.candidates.length);
+    state.candidates.push({name:'候选 ' + letter, scores:[3,3,3,3,3,3]});
+    save(); renderTable(); compute();
+  });
+
+  resetBtn.addEventListener('click', function(){
+    if(!window.confirm('清空全部打分并恢复默认？')) return;
+    state = defaultState();
+    save(); renderChips(); renderTable(); compute();
+  });
+
+  renderChips();
+  renderTable();
+  compute();
+})();
+</script>
+</body>
+</html>
