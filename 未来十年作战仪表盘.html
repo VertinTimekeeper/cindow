@@ -124,6 +124,9 @@
   .month-group-title{font-size:12px;font-weight:500;color:var(--text-muted);margin:10px 0 4px;}
   #monthList .check{border-bottom:1px solid var(--border);}
   #monthList .check:last-child{border-bottom:none;}
+  #weekStat{font-size:12px;color:var(--text-muted);font-weight:400;margin-left:8px;}
+  #weeklyList .check{border-bottom:1px solid var(--border);}
+  #weeklyList .check:last-child{border-bottom:none;}
   .empty{color:var(--text-muted);font-size:13px;padding:20px 0;text-align:center;}
   .matrix-scroll{overflow-x:auto;}
   table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
@@ -223,6 +226,12 @@
       <span id="monthStat"></span>
     </div>
     <div id="monthList"></div>
+  </section>
+
+  <section class="card">
+    <h2>本周习惯<span id="weekStat"></span></h2>
+    <p class="sub">每周一自动重置。习惯决定下限，任务决定上限。</p>
+    <div id="weeklyList"></div>
   </section>
 
   <section class="card">
@@ -384,6 +393,7 @@
   if(!state.text) state.text = {};
   if(!state.matrix) state.matrix = {};
   if(!state.due) state.due = {};
+  if(!state.weekly) state.weekly = {key:'', done:{}};
 
   function persist(){
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
@@ -827,6 +837,26 @@
     {id:'z18', cat:'证书', phase:'长期', text:'每学期考一个与方向相关的证书'}
   ];
 
+  /* 每周重复习惯，单独记录，不计入总任务数 */
+  var WEEKLY = [
+    {id:'w1', text:'每天 2 小时数学'},
+    {id:'w2', text:'每天 30 分钟英语'},
+    {id:'w3', text:'每周 10 道编程题'},
+    {id:'w4', text:'每周重做一次错题'},
+    {id:'w5', text:'每周运动 3 次'},
+    {id:'w6', text:'每周日复盘一次'},
+    {id:'w7', text:'每周精读一篇外刊'},
+    {id:'w8', text:'每周写一篇英文日记'},
+    {id:'w9', text:'每周与家人通话'},
+    {id:'w10', text:'每周整理一次笔记'},
+    {id:'w11', text:'每周读 30 页非专业书'},
+    {id:'w12', text:'每天睡够 7 小时'},
+    {id:'w13', text:'每周记录一次预测日志'},
+    {id:'w14', text:'每周清理一次低质信息源'},
+    {id:'w15', text:'每周更新一次简历或作品集'},
+    {id:'w16', text:'每周检查一次投资组合（可选）'}
+  ];
+
   var CATS = ['全部','学业','英语','考研','科研','竞赛','出国','就业','投资','医保','生活','长期规划','风险预案','证书'];
   var PHASES = ['全部','大一','大二','大三','大四','长期'];
   var PRIS = ['全部','高','中','低'];
@@ -1143,6 +1173,46 @@
     hydrateAll();
   }
 
+  /* ================= 本周习惯 ================= */
+  function weekKey(){
+    var d = new Date();
+    var day = (d.getDay() + 6) % 7;
+    var mon = new Date(d.getTime());
+    mon.setDate(d.getDate() - day);
+    var m = mon.getMonth() + 1;
+    var dd = mon.getDate();
+    return mon.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (dd < 10 ? '0' + dd : dd);
+  }
+
+  function renderWeekly(){
+    var k = weekKey();
+    if(state.weekly.key !== k){
+      state.weekly = {key: k, done: {}};
+      persist();
+    }
+    var done = WEEKLY.filter(function(t){ return !!state.weekly.done[t.id]; }).length;
+    var weekStat = document.getElementById('weekStat');
+    if(weekStat) weekStat.textContent = done + ' / ' + WEEKLY.length;
+
+    var wrap = document.getElementById('weeklyList');
+    if(!wrap) return;
+    var html = '';
+    WEEKLY.forEach(function(t){
+      html += '<label class="check"><input type="checkbox" data-week-id="' + t.id + '">' +
+        '<span class="txt">' + t.text + '</span></label>';
+    });
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('input[data-week-id]').forEach(function(cb){
+      var id = cb.getAttribute('data-week-id');
+      if(state.weekly.done[id]) cb.checked = true;
+      cb.addEventListener('change', function(){
+        state.weekly.done[id] = cb.checked;
+        persist();
+        renderWeekly();
+      });
+    });
+  }
+
   /* ================= 进度环 ================= */
   var ring = document.getElementById('ringBar');
   var CIRC = 2 * Math.PI * 52;
@@ -1271,6 +1341,7 @@
   renderFocusStages();
   renderFocus();
   renderMonth();
+  renderWeekly();
   computeMatrix();
   updateProgress();
 })();
