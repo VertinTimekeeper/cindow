@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>装机与科技产品研究</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--danger:#e8463a;--danger-soft:#fdeceb;
+    --radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.8;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:880px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);margin:0 0 28px;}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px;}
+  .toc a{font-size:12px;color:var(--text-muted);text-decoration:none;border:1px solid var(--border);background:var(--surface);padding:5px 11px;border-radius:999px;}
+  .toc a:hover{border-color:var(--brand);color:var(--brand);}
+  section{margin-bottom:36px;}
+  h2{font-size:19px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sec-desc{font-size:13px;color:var(--text-muted);margin:0 0 16px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:12px;}
+  .card h3{font-size:14px;font-weight:600;margin:0 0 6px;}
+  .card p{font-size:13.5px;color:var(--text-muted);margin:0;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .principle{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;margin-bottom:28px;}
+  .principle p{margin:0 0 8px;font-size:14px;}
+  .principle p:last-child{margin-bottom:0;}
+  .principle b{color:var(--brand);}
+  table.data{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow);font-size:13px;}
+  table.data th,table.data td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top;}
+  table.data th{font-weight:500;color:var(--text-muted);font-size:12px;background:var(--surface-muted);}
+  table.data tr:last-child td{border-bottom:none;}
+  .danger{border:1px solid var(--danger);background:var(--danger-soft);border-radius:var(--radius-card);padding:18px 20px;}
+  .danger h3{color:var(--danger);font-size:14px;margin:0 0 8px;}
+  .danger ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--text);}
+  .danger li{margin-bottom:4px;}
+  .checklist{list-style:none;padding:0;margin:0;}
+  .checklist li{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:8px;font-size:13.5px;}
+  .quiz{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;}
+  .quiz p{margin:0 0 10px;font-size:14px;}
+  .quiz p:last-child{margin-bottom:0;}
+  .note-small{font-size:12px;color:var(--text-muted);margin-top:8px;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:32px;}
+  @media (max-width:640px){
+    .wrap{padding:26px 14px 60px;}
+    h1{font-size:24px;}
+    .grid{grid-template-columns:1fr;}
+    table.data{font-size:12px;}
+    table.data th,table.data td{padding:8px 9px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">PC BUILD &amp; TECH RESEARCH</p>
+  <h1>装机与科技产品研究</h1>
+  <p class="lead">不追参数，不交智商税。先想清楚用途，再按预算配；先看独立实测，再下单。</p>
+
+  <nav class="toc">
+    <a href="#need">先定需求</a>
+    <a href="#form">台式还是笔记本</a>
+    <a href="#budget">预算配置</a>
+    <a href="#parts">八大件</a>
+    <a href="#display">显示器外设</a>
+    <a href="#trap">参数陷阱</a>
+    <a href="#research">研究方法</a>
+    <a href="#build">装机流程</a>
+    <a href="#used">二手与保修</a>
+    <a href="#wrong">误区</a>
+    <a href="#action">行动清单</a>
+    <a href="#quiz">自检</a>
+  </nav>
+
+  <section id="need">
+    <h2>第一步：先定需求，不是先看配置</h2>
+    <div class="principle">
+      <p><b>写下三个必须满足的用途。</b>比如：跑 MATLAB / Python、跑本地大模型、2K 游戏、剪辑视频。</p>
+      <p><b>再写两个不重要的。</b>比如：RGB 灯效、极致静音。砍掉它们能省不少钱。</p>
+      <p><b>定一个预算上限，并写下来。</b>没有上限，配置会一路加到你心疼为止。</p>
+    </div>
+  </section>
+
+  <section id="form">
+    <h2>台式、笔记本还是迷你主机</h2>
+    <table class="data">
+      <thead><tr><th>形态</th><th>适合</th><th>代价</th></tr></thead>
+      <tbody>
+        <tr><td>台式机</td><td>固定住处、要性能、要升级、要长时间跑计算</td><td>不能带走、占地方</td></tr>
+        <tr><td>笔记本</td><td>教室、图书馆、实习、经常移动</td><td>同价位性能弱、散热受限、难升级</td></tr>
+        <tr><td>迷你主机</td><td>桌面小、只做办公和轻量编程</td><td>显卡弱、扩展性差</td></tr>
+        <tr><td>台式 + 轻薄本</td><td>预算允许时的最优组合</td><td>总花费更高</td></tr>
+      </tbody>
+    </table>
+    <p class="note-small">数学/AI 方向如果要跑本地模型，优先台式：显存和散热是硬约束，笔记本很难替代。</p>
+  </section>
+
+  <section id="budget">
+    <h2>预算分档与配置思路</h2>
+    <p class="sec-desc">价格为大致区间，随行情波动；重点看“这一档该优先什么”，不要照抄型号。</p>
+    <table class="data">
+      <thead><tr><th>预算</th><th>定位</th><th>配置重点</th></tr></thead>
+      <tbody>
+        <tr><td>3500–4500</td><td>学习办公、轻度游戏</td><td>6 核 CPU、16G 内存、1T 固态、核显或入门独显</td></tr>
+        <tr><td>5000–6500</td><td>主流编程 + 1080p 游戏</td><td>R5 / i5、32G 内存、1T 固态、RTX 4060 级显卡</td></tr>
+        <tr><td>7000–9000</td><td>2K 游戏、建模、剪辑</td><td>8 核 CPU、32G、1T–2T、RTX 4070 级显卡</td></tr>
+        <tr><td>10000–14000</td><td>AI 入门、生产力</td><td>大显存显卡（12–16G）、64G 内存、2T 固态、好电源</td></tr>
+        <tr><td>18000+</td><td>高性能计算、发烧</td><td>旗舰显卡、128G 内存、顶级散热与电源</td></tr>
+      </tbody>
+    </table>
+    <div class="card"><h3>给数学/AI 方向的额外提醒</h3><p>本地跑模型，显存比 CPU 更关键。12G 显存是入门线，16G 更稳；内存 32G 起步，64G 更适合多任务与数据处理。</p></div>
+  </section>
+
+  <section id="parts">
+    <h2>八大件，各看什么</h2>
+    <div class="grid">
+      <div class="card"><h3>CPU</h3><p>看单核（游戏、日常）与多核（编译、计算）。核心数不是唯一指标，架构和代际更重要。</p></div>
+      <div class="card"><h3>主板</h3><p>看芯片组、供电、M.2 数量、内存插槽、板型。别用太低端的主板带高端 CPU。</p></div>
+      <div class="card"><h3>显卡</h3><p>看显存容量与位宽，再看实测帧数。AI 场景优先大显存，游戏场景看 1% 低帧。</p></div>
+      <div class="card"><h3>内存</h3><p>16G 够用，32G 舒适，64G 面向计算。一定双通道，频率与主板匹配。</p></div>
+      <div class="card"><h3>固态</h3><p>NVMe、TLC 颗粒优先。注意缓外速度，QLC 大文件写入会明显掉速。</p></div>
+      <div class="card"><h3>电源</h3><p>按显卡功耗留 30% 余量，选正规品牌、80Plus 认证。电源是最不该省的一件。</p></div>
+      <div class="card"><h3>散热</h3><p>风冷足够大多数场景；水冷看漏液风险与保修。机箱风道比散热器型号更重要。</p></div>
+      <div class="card"><h3>机箱</h3><p>先确认显卡长度、散热器高度、主板板型，再看风道和做工。</p></div>
+    </div>
+  </section>
+
+  <section id="display">
+    <h2>显示器与外设</h2>
+    <div class="card"><h3>尺寸与分辨率</h3><p>24 寸 1080p 适合学习；27 寸 2K 是主流甜点；4K 适合设计与文字，但更吃显卡。</p></div>
+    <div class="card"><h3>刷新率</h3><p>办公 60Hz 够用，游戏 144Hz 以上更顺。不要为了高刷牺牲面板素质。</p></div>
+    <div class="card"><h3>色域与护眼</h3><p>sRGB 100% 是基础；关注 DC 调光或高频 PWM，长时间写代码更舒服。</p></div>
+    <div class="card"><h3>外设优先级</h3><p>椅子 &gt; 显示器 &gt; 键盘鼠标。腰和眼睛的账，十年后才会来收。</p></div>
+  </section>
+
+  <section id="trap">
+    <h2>参数陷阱与话术</h2>
+    <div class="danger">
+      <h3>看到这些，先停一下</h3>
+      <ul>
+        <li>“i7 级”“军工级”“电竞级”——没有具体型号，基本是话术。</li>
+        <li>电源只标“峰值功率”，不标额定功率，或品牌查不到。</li>
+        <li>固态只写容量，不写颗粒和缓外速度。</li>
+        <li>显卡价格明显低于市场，可能是矿卡、翻新或改卡。</li>
+        <li>整机只写“大显存”，不写具体型号和带宽。</li>
+        <li>内存只给一条，假装双通道。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="research">
+    <h2>科技产品研究方法</h2>
+    <div class="card"><h3>1. 需求 → 预算 → 候选</h3><p>先写用途，再定上限，最后列 3 个候选。不要从“我想买某型号”开始。</p></div>
+    <div class="card"><h3>2. 看独立实测</h3><p>重点看帧数、温度、功耗、噪音、屏幕实测数据，而不是厂商宣传页。</p></div>
+    <div class="card"><h3>3. 查历史价格</h3><p>用比价工具看过去三个月的价格曲线，避开“先涨后降”。</p></div>
+    <div class="card"><h3>4. 看售后与保修</h3><p>是否支持个人送保、保修几年、上门还是寄修。这决定了出问题时的成本。</p></div>
+    <div class="card"><h3>5. 看差评与长期反馈</h3><p>好评看卖点，差评看风险。重点找“用了半年后”的评价。</p></div>
+    <div class="card"><h3>6. 可逆的快买，不可逆的多比</h3><p>键帽、鼠标垫可以试错；整机、显示器、显卡要多比较。</p></div>
+    <p class="note-small">常用信息源：极客湾、硬件茶谈、笔吧评测室、Notebookcheck、RTINGS、Chiphell。</p>
+  </section>
+
+  <section id="build">
+    <h2>装机流程</h2>
+    <div class="card"><h3>准备</h3><p>十字螺丝刀、防静电手环（或先摸一下金属机箱）、扎带、备用硅脂。</p></div>
+    <div class="card"><h3>顺序</h3><p>CPU → 内存 → M.2 固态 → 散热器 → 装进机箱 → 电源 → 显卡 → 接线。</p></div>
+    <div class="card"><h3>点亮排查</h3><p>电源开关、CPU 8pin、内存是否插紧、显示器线是否接在显卡上、主板蜂鸣器或 debug 灯。</p></div>
+    <div class="card"><h3>BIOS 与系统</h3><p>开启 XMP/EXPO，确认启动顺序；用 U 盘装系统，装驱动，做一次系统备份。</p></div>
+  </section>
+
+  <section id="used">
+    <h2>二手与保修</h2>
+    <div class="card"><h3>矿卡特征</h3><p>价格异常低、拆修痕迹、风扇更换、背板发黄、显存温度偏高。不要只看跑分。</p></div>
+    <div class="card"><h3>验机</h3><p>3DMark 压力测试看稳定性，FurMark 看温度，显存测试看报错，检查接口与风扇。</p></div>
+    <div class="card"><h3>保修</h3><p>确认是否支持个人送保、是否需要发票、剩余保修期。二手省下的钱要能覆盖风险。</p></div>
+  </section>
+
+  <section id="wrong">
+    <h2>常见误区</h2>
+    <div class="danger">
+      <h3>这些做法最容易后悔</h3>
+      <ul>
+        <li>只看 CPU 型号，忽略显卡、内存和电源。</li>
+        <li>电源省钱，结果带不动或烧硬件。</li>
+        <li>内存只插一条，性能打折。</li>
+        <li>盲目追新，首发溢价高、驱动不稳。</li>
+        <li>买了 4K 显示器，却配了带不动的显卡。</li>
+        <li>笔记本只看参数，不看散热、屏幕和键盘手感。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="action">
+    <h2>行动清单</h2>
+    <ul class="checklist">
+      <li>写下三个必须满足的用途和预算上限。</li>
+      <li>列三套候选配置，标出每套的取舍。</li>
+      <li>每套至少看两个独立实测，而不是商品页。</li>
+      <li>查三个月历史价格，确认不是“先涨后降”。</li>
+      <li>确认电源额定功率、固态颗粒、显卡来源。</li>
+      <li>确认保修政策与个人送保。</li>
+      <li>装机前备份旧电脑数据，装完做系统备份。</li>
+    </ul>
+  </section>
+
+  <section id="quiz">
+    <h2>自检：五个问题</h2>
+    <div class="quiz">
+      <p>1. 我买这台机器，最常用的三个场景是什么？</p>
+      <p>2. 我的预算上限是多少，超了多少我会后悔？</p>
+      <p>3. 这套配置里，哪一件是瓶颈？</p>
+      <p>4. 我看的是实测数据，还是厂商宣传？</p>
+      <p>5. 如果它明天坏了，保修和备用方案是什么？</p>
+    </div>
+  </section>
+
+  <footer>先需求，后配置 · 先实测，后下单</footer>
+</div>
+</body>
+</html>
