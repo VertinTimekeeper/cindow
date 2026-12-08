@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>研究未来知识库</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 20px 80px;}
+  h1{font-size:24px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sub{color:var(--text-muted);font-size:13px;margin:0 0 20px;}
+  .search{
+    width:100%;padding:12px 16px;border:1px solid var(--border);border-radius:var(--radius);
+    font-family:var(--font);font-size:14px;background:var(--surface);color:var(--text);margin-bottom:14px;
+  }
+  .search:focus{outline:none;border-color:var(--brand);}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;}
+  .chip{
+    border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
+    font-family:var(--font);font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;transition:all .12s;
+  }
+  .chip:hover{border-color:var(--brand);color:var(--brand);}
+  .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .stat{font-size:12px;color:var(--text-muted);margin-bottom:12px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);
+    box-shadow:var(--shadow);padding:18px 20px;
+  }
+  .cat{
+    display:inline-block;font-size:11px;color:var(--brand);background:var(--brand-soft);
+    border-radius:999px;padding:2px 9px;margin-bottom:8px;
+  }
+  .term{font-size:15px;font-weight:600;margin:0 0 6px;}
+  .def{font-size:13.5px;color:var(--text);margin:0;}
+  .note{font-size:12px;color:var(--text-muted);margin:8px 0 0;border-top:1px dashed var(--border);padding-top:8px;}
+  .empty{color:var(--text-muted);font-size:13px;padding:40px 0;text-align:center;grid-column:1/-1;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:36px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>研究未来知识库</h1>
+  <p class="sub">概念卡、书单、信息源、投资与医保常识。输入关键词或点类别筛选。</p>
+  <input class="search" id="search" type="search" placeholder="搜索：极限、定投、真题、医保、费曼…">
+  <div class="chips" id="cats"></div>
+  <div class="stat" id="stat"></div>
+  <div class="grid" id="grid"></div>
+  <footer>知识库 · 与作战手册、仪表盘配套使用</footer>
+</div>
+
+<script>
+(function(){
+  var DATA = [
+    /* 数学概念 */
+    {c:'数学概念',t:'极限',d:'描述数列或函数在自变量趋近某点时的趋势。ε-δ 定义是全部分析的地基。',n:'能默写 ε-δ 定义，并能举出极限不存在的反例。'},
+    {c:'数学概念',t:'连续',d:'函数在一点的极限等于该点函数值。闭区间上连续函数有最大最小值与介值性。',n:'区分“点连续”与“区间一致连续”。'},
+    {c:'数学概念',t:'一致连续',d:'对任意 ε，存在只依赖 ε 的 δ，使区间内任意两点距离小于 δ 时函数值差小于 ε。',n:'闭区间连续 ⇒ 一致连续；开区间不一定。'},
+    {c:'数学概念',t:'可导',d:'函数在一点存在有限差商极限。可导必连续，连续不一定可导。',n:'经典反例：|x| 在 0 点。'},
+    {c:'数学概念',t:'中值定理',d:'罗尔、拉格朗日、柯西中值定理，把函数值与导数联系起来。',n:'证不等式、估误差的高频工具。'},
+    {c:'数学概念',t:'黎曼可积',d:'函数在区间上可用达布和逼近。连续函数、单调函数、有限个间断点的有界函数可积。',n:'会判断可积性，会算定积分。'},
+    {c:'数学概念',t:'级数收敛',d:'部分和数列收敛。正项级数有比较、比值、根值判别法。',n:'区分绝对收敛与条件收敛。'},
+    {c:'数学概念',t:'一致收敛',d:'函数项级数的部分和一致逼近极限函数。一致收敛可交换极限、积分、求导。',n:'判断能否逐项求导是关键。'},
+    {c:'数学概念',t:'偏导数与全微分',d:'偏导是沿坐标方向的变化率；全微分要求更高，偏导连续是可微的充分条件。',n:'会构造偏导存在但不可微的反例。'},
+    {c:'数学概念',t:'重积分',d:'二重、三重积分，用累次积分计算，换元用雅可比行列式。',n:'极坐标、球坐标换元要熟。'},
+    {c:'数学概念',t:'曲线曲面积分',d:'第一类与第二类曲线曲面积分，联系格林、高斯、斯托克斯公式。',n:'三大公式是场论的核心。'},
+    {c:'数学概念',t:'矩阵与秩',d:'矩阵是线性映射的表示；秩是像空间的维数。',n:'秩—零化度定理：rank + nullity = n。'},
+    {c:'数学概念',t:'特征值与特征向量',d:'满足 Av = λv 的 λ 与 v。决定矩阵能否对角化。',n:'n 个线性无关特征向量 ⇔ 可对角化。'},
+    {c:'数学概念',t:'线性空间',d:'对加法和数乘封闭的集合。基与维数是核心不变量。',n:'会判断子空间、求基与维数。'},
+    {c:'数学概念',t:'线性变换',d:'保持线性结构的映射，可用矩阵表示。核与像是两个基本子空间。',n:'理解同构与矩阵相似。'},
+    {c:'数学概念',t:'二次型',d:'形如 xᵀAx 的齐次二次多项式，可用正交变换化为标准形。',n:'正定性判定用顺序主子式或特征值。'},
+    {c:'数学概念',t:'概率与条件概率',d:'P(A|B)=P(AB)/P(B)。条件概率是贝叶斯更新的入口。',n:'分清独立与互斥。'},
+    {c:'数学概念',t:'期望与方差',d:'期望是长期平均，方差是波动大小。E(aX+b)=aE(X)+b，Var(aX)=a²Var(X)。',n:'投资里的“收益—风险”就是期望—方差。'},
+    {c:'数学概念',t:'贝叶斯定理',d:'P(A|B)=P(B|A)P(A)/P(B)。用新证据更新先验判断。',n:'预测日志的理论基础。'},
+    {c:'数学概念',t:'大数定律',d:'样本量增大时样本均值依概率收敛到总体均值。',n:'解释为什么长期定投接近指数收益。'},
+    {c:'数学概念',t:'中心极限定理',d:'独立同分布变量之和标准化后近似正态分布。',n:'统计推断与置信区间的基石。'},
+    {c:'数学概念',t:'极大似然估计',d:'选择使观测数据出现概率最大的参数。',n:'机器学习损失函数常由此推导。'},
+    {c:'数学概念',t:'假设检验',d:'用样本判断原假设是否成立，控制第一类错误。',n:'p 值不是“假设为真的概率”。'},
+    {c:'数学概念',t:'矩阵分解',d:'LU、QR、SVD、特征分解。SVD 是数据压缩与推荐系统的基础。',n:'理解秩与低秩近似。'},
+
+    /* 学习方法 */
+    {c:'学习方法',t:'费曼技巧',d:'把概念讲给外行听，讲不清的地方就是没懂的地方。',n:'适合检验数学定理是否真理解。'},
+    {c:'学习方法',t:'间隔重复',d:'按遗忘曲线安排复习，间隔逐渐拉长。',n:'单词、定理陈述都适用。'},
+    {c:'学习方法',t:'刻意练习',d:'在略高于当前能力的难度上，针对薄弱点反复练并即时反馈。',n:'刷题要刷错题，不是刷熟题。'},
+    {c:'学习方法',t:'主动回忆',d:'合上书复述或默写，比反复阅读有效得多。',n:'每章结束做一次空白纸回忆。'},
+    {c:'学习方法',t:'错题三色法',d:'红=概念错，黄=计算错，蓝=思路错，按颜色统计补漏。',n:'每周只重做错题。'},
+    {c:'学习方法',t:'番茄钟',d:'25 分钟专注 + 5 分钟休息，四轮后长休。',n:'适合启动困难时使用。'},
+    {c:'学习方法',t:'四象限',d:'按重要/紧急分类，优先做“重要不紧急”。',n:'数学地基永远在第二象限。'},
+    {c:'学习方法',t:'康奈尔笔记',d:'页面分三栏：线索、笔记、总结。',n:'复习时只看线索栏自测。'},
+    {c:'学习方法',t:'SQ3R',d:'浏览、提问、精读、复述、复习。',n:'适合读教材与论文。'},
+    {c:'学习方法',t:'输出倒逼输入',d:'写博客、讲题、做项目，用输出检验输入。',n:'教别人是最快的学。'},
+
+    /* 书单 */
+    {c:'书单',t:'《数学分析》华东师大版',d:'国内最常用的数分教材，习题量大。',n:'难度：基础。配套习题必做。'},
+    {c:'书单',t:'《数学分析原理》Rudin',d:'英文经典，证明严谨，适合进阶。',n:'难度：高。大二后再碰。'},
+    {c:'书单',t:'《高等代数》北大版',d:'国内高代标准教材，覆盖多项式到二次型。',n:'难度：基础。'},
+    {c:'书单',t:'《概率论与数理统计》茆诗松',d:'考研与统计方向常用教材。',n:'难度：中。'},
+    {c:'书单',t:'《常微分方程》王高雄',d:'常微分基本解法与理论。',n:'难度：中。'},
+    {c:'书单',t:'《实变函数》周民强',d:'测度与积分理论，科研方向必读。',n:'难度：高。'},
+    {c:'书单',t:'《抽象代数》',d:'群环域入门，纯数学方向核心。',n:'难度：高。视兴趣。'},
+    {c:'书单',t:'《数值分析》',d:'数值计算与误差分析。',n:'难度：中。应用方向有用。'},
+    {c:'书单',t:'《数学模型》姜启源',d:'数学建模入门教材。',n:'难度：中。竞赛必读。'},
+    {c:'书单',t:'《Python 编程：从入门到实践》',d:'零基础 Python 教材。',n:'难度：低。大一可读。'},
+    {c:'书单',t:'《利用 Python 进行数据分析》',d:'pandas 与数据处理实战。',n:'难度：中。就业方向必备。'},
+    {c:'书单',t:'《SQL 必知必会》',d:'SQL 语法与查询入门。',n:'难度：低。数据分析必备。'},
+    {c:'书单',t:'《机器学习》周志华',d:'西瓜书，机器学习经典教材。',n:'难度：高。大三再读。'},
+    {c:'书单',t:'《漫步华尔街》',d:'指数投资与市场常识。',n:'难度：低。投资入门。'},
+    {c:'书单',t:'《指数基金投资指南》',d:'定投与指数基金的实操入门。',n:'难度：低。'},
+    {c:'书单',t:'《思考，快与慢》',d:'认知偏差与决策心理学。',n:'难度：中。复盘必读。'},
+    {c:'书单',t:'《穷查理宝典》',d:'多元思维模型与长期主义。',n:'难度：中。'},
+
+    /* 信息源 */
+    {c:'信息源',t:'研招网',d:'官方考研报名、专业目录、调剂系统入口。',n:'一切考研信息以此为准。'},
+    {c:'信息源',t:'目标院校研究生院',d:'招生简章、复试细则、历年分数线。',n:'每年 9 月更新，务必盯。'},
+    {c:'信息源',t:'中国数学会',d:'全国大学生数学竞赛官方信息。',n:'报名与真题来源。'},
+    {c:'信息源',t:'全国大学生数学建模竞赛官网',d:'国赛通知、赛题、优秀论文。',n:'每年 9 月开赛。'},
+    {c:'信息源',t:'COMAP',d:'美国大学生数学建模竞赛（MCM/ICM）官网。',n:'每年 2 月。'},
+    {c:'信息源',t:'一亩三分地',d:'留学申请与海外就业经验社区。',n:'看录取案例，注意甄别。'},
+    {c:'信息源',t:'寄托天下',d:'留学考试与申请论坛。',n:'语言备考经验多。'},
+    {c:'信息源',t:'牛客网',d:'求职笔试、面经、八股与题库。',n:'秋招必备。'},
+    {c:'信息源',t:'LeetCode',d:'算法刷题平台。',n:'目标 200–300 题。'},
+    {c:'信息源',t:'中国大学 MOOC',d:'国内高校免费课程。',n:'补课与跨学科首选。'},
+    {c:'信息源',t:'Coursera / edX',d:'国际名校公开课。',n:'机器学习、统计可在此学。'},
+    {c:'信息源',t:'国家医保服务平台',d:'医保查询、异地就医备案官方 APP。',n:'异地看病前先备案。'},
+    {c:'信息源',t:'中国证监会',d:'投资者教育与监管信息。',n:'辨别非法荐股。'},
+    {c:'信息源',t:'晨星',d:'基金评级与费率比较。',n:'选 QDII 时看跟踪误差与费率。'},
+
+    /* 投资 */
+    {c:'投资',t:'复利',d:'收益再投资产生指数增长。时间越长，复利越惊人。',n:'早开始是最大优势。'},
+    {c:'投资',t:'指数基金',d:'跟踪某个指数的一篮子股票，费率低、分散。',n:'宽基指数是新手首选。'},
+    {c:'投资',t:'QDII',d:'合格境内机构投资者基金，可合规间接投资海外市场。',n:'大陆参与美股的主要合规渠道。'},
+    {c:'投资',t:'定投',d:'按固定周期、固定金额买入，平滑成本。',n:'适合波动市场与工薪现金流。'},
+    {c:'投资',t:'再平衡',d:'定期把资产比例调回目标配置，被动实现低买高卖。',n:'每年一次即可。'},
+    {c:'投资',t:'最大回撤',d:'从历史高点到最低点的最大跌幅，衡量极端风险。',n:'比波动率更直观。'},
+    {c:'投资',t:'市盈率 PE',d:'股价与每股收益之比，衡量估值高低。',n:'不同行业不可直接横比。'},
+    {c:'投资',t:'跟踪误差',d:'基金收益与标的指数收益的偏离程度。',n:'越小越好。'},
+    {c:'投资',t:'溢价率',d:'场内价格高于基金净值的比例。',n:'溢价高时买入等于多付钱。'},
+    {c:'投资',t:'资产配置',d:'在股票、债券、现金之间分配，决定长期收益与风险。',n:'先定配置，再选标的。'},
+    {c:'投资',t:'应急金',d:'3–6 个月生活费的现金储备。',n:'投资前必须先有。'},
+    {c:'投资',t:'三条纪律',d:'不加杠杆、不追热点、不押单只个股。',n:'学生阶段尤其重要。'},
+
+    /* 医保 */
+    {c:'医保',t:'城乡居民医保',d:'面向非职工居民的基本医疗保险，大学生由学校统一参保。',n:'入学即参保，别断缴。'},
+    {c:'医保',t:'大学生医保',d:'大学生参加的城乡居民医保，缴费低，校医院首诊。',n:'具体报销比例看学校与地区。'},
+    {c:'医保',t:'异地就医备案',d:'在外地就医前通过国家医保服务平台备案，才能直接结算。',n:'假期、实习前先办。'},
+    {c:'医保',t:'起付线',d:'医保开始报销前需自付的金额门槛。',n:'低于起付线不报。'},
+    {c:'医保',t:'封顶线',d:'医保年度最高报销额度。',n:'超出部分需自费或商业险。'},
+    {c:'医保',t:'报销比例',d:'医保目录内费用按比例报销，目录外自费。',n:'自费药是常见坑。'},
+    {c:'医保',t:'百万医疗险',d:'保费低、保额高的商业医疗险，通常有 1 万免赔额。',n:'补医保封顶线以上的风险。'},
+    {c:'医保',t:'免赔额',d:'商业险不赔、需自己承担的额度。',n:'百万医疗常见 1 万元。'}
+  ];
+
+  var CATS = ['全部','数学概念','学习方法','书单','信息源','投资','医保'];
+  var currentCat = '全部';
+  var keyword = '';
+  var catsEl = document.getElementById('cats');
+  var gridEl = document.getElementById('grid');
+  var statEl = document.getElementById('stat');
+  var searchEl = document.getElementById('search');
+
+  function renderCats(){
+    catsEl.innerHTML = '';
+    CATS.forEach(function(c){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (c === currentCat ? ' active' : '');
+      b.textContent = c;
+      b.addEventListener('click', function(){
+        currentCat = c;
+        renderCats();
+        render();
+      });
+      catsEl.appendChild(b);
+    });
+  }
+
+  function render(){
+    var list = DATA.filter(function(it){
+      var okCat = currentCat === '全部' || it.c === currentCat;
+      var hay = it.t + it.d + (it.n || '');
+      var okKw = !keyword || hay.indexOf(keyword) !== -1;
+      return okCat && okKw;
+    });
+    statEl.textContent = '共 ' + list.length + ' 条' + (keyword ? '（搜索：' + keyword + '）' : '');
+    if(!list.length){
+      gridEl.innerHTML = '<div class="empty">没有匹配的条目，换个关键词试试。</div>';
+      return;
+    }
+    gridEl.innerHTML = list.map(function(it){
+      return '<div class="card">' +
+        '<span class="cat">' + it.c + '</span>' +
+        '<p class="term">' + it.t + '</p>' +
+        '<p class="def">' + it.d + '</p>' +
+        (it.n ? '<p class="note">' + it.n + '</p>' : '') +
+      '</div>';
+    }).join('');
+  }
+
+  var timer = null;
+  searchEl.addEventListener('input', function(){
+    clearTimeout(timer);
+    timer = setTimeout(function(){
+      keyword = searchEl.value.trim();
+      render();
+    }, 120);
+  });
+
+  renderCats();
+  render();
+})();
+</script>
+</body>
+</html>
