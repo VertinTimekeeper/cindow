@@ -3,7 +3,7 @@ import { rename, rm, statfs, writeFile } from "node:fs/promises";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { apiError, fromPrismaError } from "@/lib/errors";
-import { ok, str } from "@/lib/http";
+import { contentLengthExceeds, ok, str } from "@/lib/http";
 import { MEDIA_ROOT, ensureDir, probeDurationMs } from "@/lib/media";
 import { MAX_VIDEO_DURATION_MS } from "@/server/media/limits";
 import { enqueueTranscode } from "@/server/media/transcodeQueue";
@@ -55,6 +55,11 @@ async function handlePOST(req: Request) {
     user = await requireUser();
   } catch {
     return apiError(401, "UNAUTHORIZED", "请先登录再投稿");
+  }
+
+  // multipart 解析会把整个 body 读进内存，先按 Content-Length 挡住明显超过 2GB 的请求
+  if (contentLengthExceeds(req, MAX_BYTES + 1024 * 1024)) {
+    return apiError(413, "FILE_TOO_LARGE", "单个文件不能超过 2GB");
   }
 
   let form: FormData;

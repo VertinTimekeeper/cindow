@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { prisma } from "@/lib/db";
 import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
-import { ok } from "@/lib/http";
+import { contentLengthExceeds, ok } from "@/lib/http";
 import { MEDIA_ROOT, ensureDir } from "@/lib/media";
 import { signedAvatarUrl } from "@/lib/personal";
 import { withRouteLog } from "@/lib/route-log";
@@ -48,6 +48,10 @@ async function handlePOST(req: Request) {
   } catch (error) {
     if (error instanceof UnauthorizedError) return apiError(401, "UNAUTHORIZED", "请先登录");
     throw error;
+  }
+
+  if (contentLengthExceeds(req, MAX_AVATAR_BYTES + 1024 * 1024)) {
+    return apiError(413, "FILE_TOO_LARGE", "头像不能超过 2MB");
   }
 
   let form: FormData;

@@ -2,7 +2,7 @@ import { mkdir, readdir, rm, stat, statfs, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
-import { ok } from "@/lib/http";
+import { ok, readBodyLimited } from "@/lib/http";
 import { MEDIA_ROOT } from "@/lib/media";
 import { withRouteLog } from "@/lib/route-log";
 
@@ -124,12 +124,16 @@ async function handlePOST(req: Request) {
     }
   }
 
-  const chunk = Buffer.from(await req.arrayBuffer());
+  // 流式读取并限制 8MB：不能先 arrayBuffer() 再判断，否则超大分片已经整段进内存
+  const body = await readBodyLimited(req, MAX_CHUNK_BYTES);
+  if (!body.ok) {
+    return body.reason === "too_large"
+      ? apiError(413, "CHUNK_TOO_LARGE", "单个分片不能超过 8MB")
+      : apiError(400, "INVALID_INPUT", "分片内容为空");
+  }
+  const chunk = Buffer.from(body.bytes);
   if (chunk.byteLength === 0) {
     return apiError(400, "INVALID_INPUT", "分片内容为空");
-  }
-  if (chunk.byteLength > MAX_CHUNK_BYTES) {
-    return apiError(413, "CHUNK_TOO_LARGE", "单个分片不能超过 8MB");
   }
 
   // 累计写入量校验：除当前分片外的已写入字节 + 本次分片，不得超过声明的 fileSize。

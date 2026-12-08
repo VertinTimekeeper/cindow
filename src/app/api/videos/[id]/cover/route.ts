@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { prisma } from "@/lib/db";
 import { UnauthorizedError, requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/errors";
-import { ok } from "@/lib/http";
+import { contentLengthExceeds, ok } from "@/lib/http";
 import { MEDIA_ROOT, ensureDir } from "@/lib/media";
 import { mediaKeyFromPath } from "@/lib/media-sign";
 import { withRouteLog } from "@/lib/route-log";
@@ -66,6 +66,10 @@ async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }
   });
   if (!video) return apiError(404, "NOT_FOUND", "视频不存在");
   if (video.authorId !== user.id) return apiError(403, "FORBIDDEN", "只能修改自己的封面");
+
+  if (contentLengthExceeds(req, MAX_COVER_BYTES + 1024 * 1024)) {
+    return apiError(413, "FILE_TOO_LARGE", "封面不能超过 5MB");
+  }
 
   let form: FormData;
   try {
