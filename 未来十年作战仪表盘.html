@@ -234,6 +234,10 @@
       <span class="filter-label">阶段</span>
       <div class="filters" id="phaseFilters"></div>
     </div>
+    <div class="filter-group">
+      <span class="filter-label">优先级</span>
+      <div class="filters" id="priFilters"></div>
+    </div>
     <div class="search-row">
       <input id="searchInput" type="search" placeholder="搜索任务关键词，例如：真题、实习、定投">
     </div>
@@ -548,17 +552,132 @@
     {id:'p3', cat:'长期规划', phase:'大四', text:'毕业去向三选一并执行'},
     {id:'p4', cat:'长期规划', phase:'长期', text:'每年复盘一次十年目标'},
     {id:'p5', cat:'长期规划', phase:'大三', text:'了解目标城市的落户与生活成本'},
-    {id:'p6', cat:'长期规划', phase:'大四', text:'建立毕业后第一年的预算表'}
+    {id:'p6', cat:'长期规划', phase:'大四', text:'建立毕业后第一年的预算表'},
+
+    /* 学业补充 */
+    {id:'xs1', cat:'学业', phase:'大二', text:'概率论与数理统计每章独立完成习题'},
+    {id:'xs2', cat:'学业', phase:'大二', text:'常微分方程掌握基本解法'},
+    {id:'xs3', cat:'学业', phase:'大三', text:'复变函数与积分变换入门'},
+    {id:'xs4', cat:'学业', phase:'大三', text:'实变函数初步（走科研方向）'},
+    {id:'xs5', cat:'学业', phase:'大三', text:'数值分析基础'},
+    {id:'xs6', cat:'学业', phase:'大二', text:'运筹学基础'},
+    {id:'xs7', cat:'学业', phase:'长期', text:'每学期选一门跨学科选修（经济/计算机/统计）'},
+    {id:'xs8', cat:'学业', phase:'长期', text:'建立课程 GPA 追踪表'},
+
+    /* 英语补充 */
+    {id:'xe1', cat:'英语', phase:'大一', text:'四级听力专项训练 2 周'},
+    {id:'xe2', cat:'英语', phase:'大一', text:'四级写作模板整理'},
+    {id:'xe3', cat:'英语', phase:'大二', text:'六级阅读限时训练'},
+    {id:'xe4', cat:'英语', phase:'长期', text:'每天背 5 个学术词汇'},
+    {id:'xe5', cat:'英语', phase:'大二', text:'练习英文自我介绍'},
+    {id:'xe6', cat:'英语', phase:'大三', text:'参加一次英语口语测试或竞赛'},
+
+    /* 考研补充 */
+    {id:'xk1', cat:'考研', phase:'大三', text:'概率论与数理统计第一轮'},
+    {id:'xk2', cat:'考研', phase:'大三', text:'常微分方程第一轮'},
+    {id:'xk3', cat:'考研', phase:'大三', text:'复变函数第一轮（视目标院校）'},
+    {id:'xk4', cat:'考研', phase:'大三', text:'实变函数第一轮（视目标院校）'},
+    {id:'xk5', cat:'考研', phase:'大三', text:'政治马原思维导图'},
+    {id:'xk6', cat:'考研', phase:'大三', text:'政治史纲时间线'},
+    {id:'xk7', cat:'考研', phase:'大三', text:'政治毛中特框架'},
+    {id:'xk8', cat:'考研', phase:'大四', text:'政治思修与时政'},
+    {id:'xk9', cat:'考研', phase:'大四', text:'英语阅读真题二刷'},
+    {id:'xk10', cat:'考研', phase:'大四', text:'英语作文模板成稿'},
+    {id:'xk11', cat:'考研', phase:'大四', text:'英语翻译专项训练'},
+    {id:'xk12', cat:'考研', phase:'大四', text:'数学专业课错题二刷'},
+
+    /* 科研补充 */
+    {id:'xr1', cat:'科研', phase:'大二', text:'学习如何读论文摘要与结论'},
+    {id:'xr2', cat:'科研', phase:'长期', text:'每周精读一篇论文'},
+    {id:'xr3', cat:'科研', phase:'大三', text:'复现一篇论文的简单结果'},
+    {id:'xr4', cat:'科研', phase:'长期', text:'参加一次学术会议或报告'},
+    {id:'xr5', cat:'科研', phase:'大三', text:'学习科研伦理与引用规范'},
+    {id:'xr6', cat:'科研', phase:'大二', text:'建立个人研究兴趣清单'},
+
+    /* 竞赛补充 */
+    {id:'xc1', cat:'竞赛', phase:'大一', text:'CMC 极限与连续专项训练'},
+    {id:'xc2', cat:'竞赛', phase:'大一', text:'CMC 一元积分专项训练'},
+    {id:'xc3', cat:'竞赛', phase:'大二', text:'CMC 级数专项训练'},
+    {id:'xc4', cat:'竞赛', phase:'大二', text:'CMC 多元微积分专项训练'},
+    {id:'xc5', cat:'竞赛', phase:'大二', text:'数模线性规划与优化算法'},
+    {id:'xc6', cat:'竞赛', phase:'大二', text:'数模回归与预测模型'},
+    {id:'xc7', cat:'竞赛', phase:'大三', text:'数模图论与网络模型'},
+    {id:'xc8', cat:'竞赛', phase:'长期', text:'积累一套常用建模代码模板'},
+
+    /* 出国补充 */
+    {id:'xg1', cat:'出国', phase:'大三', text:'了解目标项目先修课要求'},
+    {id:'xg2', cat:'出国', phase:'大四', text:'准备课程描述（syllabus）'},
+    {id:'xg3', cat:'出国', phase:'大三', text:'了解网申系统与截止日期'},
+    {id:'xg4', cat:'出国', phase:'大四', text:'准备一篇研究兴趣陈述'},
+    {id:'xg5', cat:'出国', phase:'大三', text:'了解奖学金与助学金申请'},
+    {id:'xg6', cat:'出国', phase:'大四', text:'准备项目面试常见问题'},
+    {id:'xg7', cat:'出国', phase:'大四', text:'了解海外生活与住宿成本'},
+    {id:'xg8', cat:'出国', phase:'长期', text:'加入留学信息社群'},
+
+    /* 就业补充 */
+    {id:'xj1', cat:'就业', phase:'大三', text:'数据分析岗 SQL 面试题 50 道'},
+    {id:'xj2', cat:'就业', phase:'大四', text:'机器学习岗八股整理'},
+    {id:'xj3', cat:'就业', phase:'大四', text:'软件开发岗操作系统高频题'},
+    {id:'xj4', cat:'就业', phase:'大四', text:'计算机网络高频题'},
+    {id:'xj5', cat:'就业', phase:'大四', text:'数据库索引与事务高频题'},
+    {id:'xj6', cat:'就业', phase:'大四', text:'准备 3 个项目的故事版本'},
+    {id:'xj7', cat:'就业', phase:'大三', text:'了解目标行业薪资区间'},
+    {id:'xj8', cat:'就业', phase:'大三', text:'参加一次校园招聘宣讲会'},
+    {id:'xj9', cat:'就业', phase:'大三', text:'建立领英或求职主页'},
+    {id:'xj10', cat:'就业', phase:'大四', text:'准备反问面试官的问题'},
+    {id:'xj11', cat:'就业', phase:'大四', text:'了解三方协议与劳动合同'},
+    {id:'xj12', cat:'就业', phase:'大二', text:'做一次职业兴趣测评'},
+
+    /* 投资补充 */
+    {id:'xt1', cat:'投资', phase:'大二', text:'了解货币基金与债券基金'},
+    {id:'xt2', cat:'投资', phase:'大二', text:'了解指数基金与主动基金区别'},
+    {id:'xt3', cat:'投资', phase:'长期', text:'学习定投的微笑曲线'},
+    {id:'xt4', cat:'投资', phase:'长期', text:'了解再平衡的触发规则'},
+    {id:'xt5', cat:'投资', phase:'长期', text:'建立 10 年投资目标'},
+    {id:'xt6', cat:'投资', phase:'大一', text:'评估自己的风险承受能力'},
+    {id:'xt7', cat:'投资', phase:'大二', text:'了解税务与申赎费用'},
+    {id:'xt8', cat:'投资', phase:'长期', text:'每季度读一份基金季报'},
+
+    /* 医保补充 */
+    {id:'xy1', cat:'医保', phase:'大二', text:'了解门诊慢特病报销'},
+    {id:'xy2', cat:'医保', phase:'大二', text:'了解医保目录与自费药'},
+    {id:'xy3', cat:'医保', phase:'大一', text:'保存电子医保凭证'},
+    {id:'xy4', cat:'医保', phase:'大二', text:'了解学平险与医保的区别'},
+    {id:'xy5', cat:'医保', phase:'大二', text:'配置一份小额住院医疗'},
+    {id:'xy6', cat:'医保', phase:'长期', text:'了解理赔流程与材料清单'},
+
+    /* 生活补充 */
+    {id:'xl1', cat:'生活', phase:'长期', text:'建立每周运动打卡表'},
+    {id:'xl2', cat:'生活', phase:'长期', text:'学习基础营养与饮食'},
+    {id:'xl3', cat:'生活', phase:'长期', text:'每年做一次牙齿检查'},
+    {id:'xl4', cat:'生活', phase:'长期', text:'建立紧急联系人清单'},
+    {id:'xl5', cat:'生活', phase:'长期', text:'学习基础急救知识'},
+    {id:'xl6', cat:'生活', phase:'长期', text:'每月整理一次数字文件'},
+
+    /* 长期规划补充 */
+    {id:'xp1', cat:'长期规划', phase:'长期', text:'建立个人十年财务目标'},
+    {id:'xp2', cat:'长期规划', phase:'长期', text:'每年更新一次人生情景推演'},
+    {id:'xp3', cat:'长期规划', phase:'长期', text:'建立导师与前辈人脉清单'},
+    {id:'xp4', cat:'长期规划', phase:'长期', text:'每年写一封给未来自己的信'}
   ];
 
   var CATS = ['全部','学业','英语','考研','科研','竞赛','出国','就业','投资','医保','生活','长期规划'];
   var PHASES = ['全部','大一','大二','大三','大四','长期'];
+  var PRIS = ['全部','高','中','低'];
+  var PRI_DEFAULT = {
+    '学业':'高','英语':'高','考研':'高','科研':'中','竞赛':'中','出国':'中',
+    '就业':'高','投资':'中','医保':'高','生活':'中','长期规划':'中'
+  };
   var currentCat = '全部';
   var currentPhase = '全部';
+  var currentPri = '全部';
   var keyword = '';
+
+  function priOf(t){ return t.pri || PRI_DEFAULT[t.cat] || '中'; }
 
   var catFiltersEl = document.getElementById('catFilters');
   var phaseFiltersEl = document.getElementById('phaseFilters');
+  var priFiltersEl = document.getElementById('priFilters');
   var listEl = document.getElementById('taskList');
   var bankProgressEl = document.getElementById('bankProgress');
   var bankScopeEl = document.getElementById('bankScope');
@@ -585,14 +704,18 @@
     buildChips(phaseFiltersEl, PHASES, currentPhase, function(v){
       currentPhase = v; renderFilters(); renderTasks();
     });
+    buildChips(priFiltersEl, PRIS, currentPri, function(v){
+      currentPri = v; renderFilters(); renderTasks();
+    });
   }
 
   function currentVisible(){
     return TASKS.filter(function(t){
       var okCat = currentCat === '全部' || t.cat === currentCat;
       var okPhase = currentPhase === '全部' || t.phase === currentPhase;
+      var okPri = currentPri === '全部' || priOf(t) === currentPri;
       var okKw = !keyword || t.text.indexOf(keyword) !== -1;
-      return okCat && okPhase && okKw;
+      return okCat && okPhase && okPri && okKw;
     });
   }
 
@@ -601,6 +724,7 @@
     var scope = [];
     if(currentCat !== '全部') scope.push(currentCat);
     if(currentPhase !== '全部') scope.push(currentPhase);
+    if(currentPri !== '全部') scope.push(currentPri + '优先级');
     if(keyword) scope.push('“' + keyword + '”');
     bankScopeEl.textContent = scope.length ? scope.join(' · ') : '全部任务';
 
@@ -615,7 +739,7 @@
         var label = document.createElement('label');
         label.className = 'check task';
         label.innerHTML = '<input type="checkbox" data-id="' + t.id + '">' +
-          '<span class="txt">' + t.text + '<span class="tag">' + t.cat + ' · ' + t.phase + '</span></span>';
+          '<span class="txt">' + t.text + '<span class="tag">' + t.cat + ' · ' + t.phase + ' · ' + priOf(t) + '</span></span>';
         listEl.appendChild(label);
       });
     }
