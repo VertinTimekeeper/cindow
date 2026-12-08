@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阅读目录</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:900px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);margin:0 0 30px;}
+  h2.group{font-size:15px;font-weight:600;margin:34px 0 12px;color:var(--brand);}
+  .item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:12px;display:flex;gap:16px;align-items:flex-start;}
+  .idx{flex:none;width:34px;height:34px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-top:2px;}
+  .body{flex:1;min-width:0;}
+  .body h3{font-size:15px;font-weight:600;margin:0 0 4px;}
+  .body h3 a{color:var(--text);text-decoration:none;}
+  .body h3 a:hover{color:var(--brand);}
+  .body p{font-size:13px;color:var(--text-muted);margin:0 0 8px;}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;}
+  .tag{font-size:11px;color:var(--text-muted);background:var(--surface-muted);border-radius:999px;padding:2px 9px;}
+  .tag a{color:var(--brand);text-decoration:none;}
+  .tag a:hover{text-decoration:underline;}
+  .path{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;margin-bottom:8px;}
+  .path p{margin:0 0 8px;font-size:13.5px;}
+  .path p:last-child{margin-bottom:0;}
+  .path b{color:var(--brand);}
+  .qa{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow);}
+  .qa th,.qa td{padding:11px 16px;text-align:left;font-size:13px;border-bottom:1px solid var(--border);}
+  .qa th{font-weight:500;color:var(--text-muted);font-size:12px;background:var(--surface-muted);}
+  .qa tr:last-child td{border-bottom:none;}
+  .qa a{color:var(--brand);text-decoration:none;}
+  .qa a:hover{text-decoration:underline;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:36px;}
+  @media (max-width:600px){
+    .wrap{padding:26px 14px 60px;}
+    h1{font-size:24px;}
+    .item{padding:16px;}
+    .qa th,.qa td{padding:9px 10px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">READING INDEX</p>
+  <h1>阅读目录</h1>
+  <p class="lead">全部资料的入口与阅读顺序。不知道从哪开始，就先看下面的七天路径。</p>
+
+  <h2 class="group">七天阅读路径</h2>
+  <div class="path">
+    <p><b>第 1 天</b>：打开首页，读作战手册第一章，确定“地基四件套”。</p>
+    <p><b>第 2–3 天</b>：读十年人生全景，勾出你最在意的三个维度。</p>
+    <p><b>第 4 天</b>：打开仪表盘，完成 90 天启动计划的勾选。</p>
+    <p><b>第 5 天</b>：打印大一 48 周执行表，贴在书桌前。</p>
+    <p><b>第 6 天</b>：在知识库里收藏 5 张你今天会用到的卡。</p>
+    <p><b>第 7 天</b>：用预知未来训练器写下第一条概率预测。</p>
+  </div>
+
+  <h2 class="group">按问题索引</h2>
+  <table class="qa">
+    <thead><tr><th>你的问题</th><th>打开哪份</th></tr></thead>
+    <tbody>
+      <tr><td>我该考研、出国还是就业？</td><td><a href="未来十年作战手册.md">作战手册</a> · <a href="未来十年作战仪表盘.html">仪表盘决策矩阵</a></td></tr>
+      <tr><td>这周具体做什么？</td><td><a href="大一48周执行表.html">大一 48 周执行表</a></td></tr>
+      <tr><td>十年后我会面对哪些人生问题？</td><td><a href="十年人生全景.html">十年人生全景</a></td></tr>
+      <tr><td>恋爱怎么判断、怎么沟通？</td><td><a href="恋爱与亲密关系.html">恋爱与亲密关系</a></td></tr>
+      <tr><td>和父母冲突、被催婚怎么办？</td><td><a href="社交父母与代际.html">社交、友谊与父母</a></td></tr>
+      <tr><td>这个概念/书/信息源是什么？</td><td><a href="研究未来知识库.html">研究未来知识库</a></td></tr>
+      <tr><td>怎么训练判断力？</td><td><a href="预知未来训练器.html">预知未来训练器</a></td></tr>
+      <tr><td>我的绩点能保研/出国吗？</td><td><a href="GPA成绩追踪器.html">GPA 与成绩追踪器</a></td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="group">一 · 入门与全景</h2>
+
+  <div class="item">
+    <div class="idx">1</div>
+    <div class="body">
+      <h3><a href="未来十年作战手册.md">未来十年作战手册</a></h3>
+      <p>26 章战略长文。从总纲到第一年逐月清单，覆盖考研、竞赛、出国、就业、投资、医保与复盘。</p>
+      <div class="tags">
+        <span class="tag">总纲</span><span class="tag">12 个月清单</span><span class="tag">考研</span>
+        <span class="tag">竞赛</span><span class="tag">出国</span><span class="tag">就业</span>
+        <span class="tag">投资</span><span class="tag">医保</span><span class="tag">书单</span><span class="tag">附录</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="item">
+    <div class="idx">2</div>
+    <div class="body">
+      <h3><a href="十年人生全景.html">十年人生全景</a></h3>
+      <p>4 个阶段 × 10 个维度 = 40 张卡。看十年，而不是只看大学四年。</p>
+      <div class="tags">
+        <span class="tag">学业</span><span class="tag">职业</span><span class="tag">恋爱</span>
+        <span class="tag">婚姻家庭</span><span class="tag">社交</span><span class="tag">健康</span>
+        <span class="tag">金钱</span><span class="tag">城市</span><span class="tag">父母</span><span class="tag">精神</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="group">二 · 执行系统</h2>
+
+  <div class="item">
+    <div class="idx">3</div>
+    <div class="body">
+      <h3><a href="未来十年作战仪表盘.html">未来十年作战仪表盘</a></h3>
+      <p>375 项任务，13 个类别。今日聚焦、本月排期、每周习惯、学期总览，勾选即保存。</p>
+      <div class="tags">
+        <span class="tag">今日聚焦</span><span class="tag">任务总库</span><span class="tag">本月待办</span>
+        <span class="tag">本周习惯</span><span class="tag">学期总览</span><span class="tag">导入导出</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="item">
+    <div class="idx">4</div>
+    <div class="body">
+      <h3><a href="大一48周执行表.html">大一 48 周执行表</a></h3>
+      <p>12 个月 × 4 周 × 3 件事 = 144 项周任务，可打印，勾选自动保存。</p>
+      <div class="tags">
+        <span class="tag">9–12 月</span><span class="tag">1–2 月</span><span class="tag">3–6 月</span><span class="tag">7–8 月</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="item">
+    <div class="idx">5</div>
+    <div class="body">
+      <h3><a href="GPA成绩追踪器.html">GPA 与成绩追踪器</a></h3>
+      <p>录入课程、学分、成绩，自动算加权平均与 4.0 制 GPA，按学期汇总。</p>
+      <div class="tags">
+        <span class="tag">加权平均</span><span class="tag">GPA 4.0</span><span class="tag">学期对比</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="group">三 · 参考与工具</h2>
+
+  <div class="item">
+    <div class="idx">6</div>
+    <div class="body">
+      <h3><a href="研究未来知识库.html">研究未来知识库</a></h3>
+      <p>85 张卡：数学概念、学习方法、书单、信息源、投资、医保，输入关键词即时检索。</p>
+      <div class="tags">
+        <span class="tag">数学概念 24</span><span class="tag">学习方法 10</span><span class="tag">书单 17</span>
+        <span class="tag">信息源 14</span><span class="tag">投资 12</span><span class="tag">医保 8</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="item">
+    <div class="idx">7</div>
+    <div class="body">
+      <h3><a href="预知未来训练器.html">预知未来训练器</a></h3>
+      <p>四个计算器：贝叶斯更新、期望值与风险、复利模拟、Brier 校准评分。</p>
+      <div class="tags">
+        <span class="tag">贝叶斯</span><span class="tag">期望值</span><span class="tag">复利</span><span class="tag">Brier</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="group">四 · 专项主题</h2>
+
+  <div class="item">
+    <div class="idx">8</div>
+    <div class="body">
+      <h3><a href="恋爱与亲密关系.html">恋爱与亲密关系</a></h3>
+      <p>五条原则、六个阶段、三层择偶标准、依恋类型、非暴力沟通、红线、金钱、分手、婚姻决策。</p>
+      <div class="tags">
+        <span class="tag"><a href="恋爱与亲密关系.html#principle">原则</a></span>
+        <span class="tag"><a href="恋爱与亲密关系.html#choose">怎么选</a></span>
+        <span class="tag"><a href="恋爱与亲密关系.html#redline">红线</a></span>
+        <span class="tag"><a href="恋爱与亲密关系.html#marriage">婚姻</a></span>
+        <span class="tag"><a href="恋爱与亲密关系.html#quiz">自检</a></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="item">
+    <div class="idx">9</div>
+    <div class="body">
+      <h3><a href="社交父母与代际.html">社交、友谊与父母</a></h3>
+      <p>社交三层、筛选朋友、弱关系、独处、边界与拒绝、消耗型关系、父母四阶段、催婚沟通、养老准备。</p>
+      <div class="tags">
+        <span class="tag"><a href="社交父母与代际.html#friend">筛选朋友</a></span>
+        <span class="tag"><a href="社交父母与代际.html#boundary">边界</a></span>
+        <span class="tag"><a href="社交父母与代际.html#parents">父母四阶段</a></span>
+        <span class="tag"><a href="社交父母与代际.html#care">养老准备</a></span>
+        <span class="tag"><a href="社交父母与代际.html#quiz">自检</a></span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="group">五 · 导航</h2>
+  <div class="item">
+    <div class="idx">10</div>
+    <div class="body">
+      <h3><a href="研究未来-首页.html">研究未来 · 首页</a></h3>
+      <p>系统的可视化入口，四张主卡加延伸工具，适合第一次打开时使用。</p>
+      <div class="tags"><span class="tag">入口</span><span class="tag">总览</span></div>
+    </div>
+  </div>
+
+  <footer>阅读目录 · 先读全景，再做执行，最后查资料</footer>
+</div>
+</body>
+</html>
