@@ -34,6 +34,15 @@
   .ph{font-size:11px;color:var(--text-muted);}
   .card h3{font-size:14px;font-weight:600;margin:0 0 6px;}
   .card p{font-size:13px;color:var(--text-muted);margin:0;}
+  .more{display:inline-block;margin-top:10px;font-size:12px;color:var(--brand);text-decoration:none;}
+  .more:hover{text-decoration:underline;}
+  .deep{margin-top:36px;}
+  .deep h2{font-size:17px;font-weight:600;margin:0 0 6px;}
+  .deep .note{font-size:13px;color:var(--text-muted);margin:0 0 14px;}
+  .deep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;}
+  .deep-grid a{display:block;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;text-decoration:none;color:var(--text);font-size:13px;box-shadow:var(--shadow);}
+  .deep-grid a:hover{border-color:var(--brand);color:var(--brand);}
+  .deep-grid a span{display:block;font-size:11px;color:var(--text-muted);margin-top:2px;}
   .scenarios{margin-top:40px;}
   .scenarios h2{font-size:17px;font-weight:600;margin:0 0 6px;}
   .scenarios .note{font-size:13px;color:var(--text-muted);margin:0 0 16px;}
@@ -84,6 +93,21 @@
   <section class="truth">
     <em>十年里，职业决定你的收入曲线，亲密关系决定你的幸福曲线，健康决定这两条曲线能走多远。</em>
     只盯学业和赚钱，是把自己活成一张简历。真正的问题是：你想和谁、在哪个城市、过什么样的日常。
+  </section>
+
+  <section class="deep">
+    <h2>十条线，深入阅读</h2>
+    <p class="note">全景给你地图，专项篇给你走法。点开任意一条，都能落到具体做法。</p>
+    <div class="deep-grid">
+      <a href="恋爱与亲密关系.html">恋爱与亲密关系<span>原则 · 选择 · 沟通 · 红线</span></a>
+      <a href="社交父母与代际.html">社交、友谊与父母<span>边界 · 弱关系 · 催婚 · 养老</span></a>
+      <a href="城市与定居.html">城市与定居<span>五种城市 · 七个维度 · 算账</span></a>
+      <a href="健康与长期主义.html">健康与长期主义<span>睡眠 · 运动 · 心理 · 保险</span></a>
+      <a href="精神与意义.html">精神与意义<span>意义来源 · 价值观 · 第三条路</span></a>
+      <a href="未来十年作战手册.md">未来十年作战手册<span>战略 · 考研 · 出国 · 就业</span></a>
+      <a href="未来十年作战仪表盘.html">未来十年作战仪表盘<span>375 项任务 · 排期 · 习惯</span></a>
+      <a href="阅读目录.html">阅读目录<span>七天路径 · 按问题索引</span></a>
+    </div>
   </section>
 
   <footer>十年全景 · 与作战手册、仪表盘配合使用</footer>
@@ -154,6 +178,19 @@
     {d:'精神',p:'26–28 定型',t:'接受平凡',b:'多数人不会成为传奇。找到能长期给你力量的东西：关系、创造、信仰或兴趣。'}
   ];
 
+  var LINKS = {
+    '学业': {u:'未来十年作战手册.md', t:'作战手册'},
+    '职业': {u:'未来十年作战手册.md', t:'就业章节'},
+    '恋爱': {u:'恋爱与亲密关系.html', t:'恋爱与亲密关系'},
+    '婚姻家庭': {u:'恋爱与亲密关系.html#marriage', t:'婚姻决策'},
+    '社交': {u:'社交父母与代际.html', t:'社交与友谊'},
+    '健康': {u:'健康与长期主义.html', t:'健康与长期主义'},
+    '金钱': {u:'未来十年作战仪表盘.html', t:'投资与保险任务'},
+    '城市': {u:'城市与定居.html', t:'城市与定居'},
+    '父母': {u:'社交父母与代际.html#parents', t:'父母与代际'},
+    '精神': {u:'精神与意义.html', t:'精神与意义'}
+  };
+
   var current = '全部';
   var chipsEl = document.getElementById('chips');
   var gridEl = document.getElementById('grid');
@@ -173,9 +210,11 @@
   function render(){
     var list = DATA.filter(function(it){ return current === '全部' || it.d === current; });
     gridEl.innerHTML = list.map(function(it){
+      var lk = LINKS[it.d];
+      var more = lk ? '<a class="more" href="' + lk.u + '">深入阅读：' + lk.t + ' →</a>' : '';
       return '<div class="card">' +
         '<div class="meta"><span class="dim">' + it.d + '</span><span class="ph">' + it.p + '</span></div>' +
-        '<h3>' + it.t + '</h3><p>' + it.b + '</p></div>';
+        '<h3>' + it.t + '</h3><p>' + it.b + '</p>' + more + '</div>';
     }).join('');
   }
 
