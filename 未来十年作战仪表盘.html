@@ -105,6 +105,9 @@
     border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:middle;white-space:nowrap;
   }
   .bank-bar{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:10px;}
+  .focus-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--text-muted);}
+  #focusList .check{border-bottom:1px solid var(--border);}
+  #focusList .check:last-child{border-bottom:none;}
   .empty{color:var(--text-muted);font-size:13px;padding:20px 0;text-align:center;}
   .matrix-scroll{overflow-x:auto;}
   table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
@@ -177,6 +180,16 @@
         <div class="stat"><div class="num" id="bestName">—</div><div class="lbl">当前最优方向</div></div>
       </div>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>今日聚焦</h2>
+    <p class="sub">只看当前阶段最该做的事，勾掉一项自动补下一项。切换阶段即可换视角。</p>
+    <div class="focus-bar">
+      <span>当前阶段</span>
+      <div class="filters" id="focusStages"></div>
+    </div>
+    <div id="focusList"></div>
   </section>
 
   <section class="card">
@@ -658,7 +671,84 @@
     {id:'xp1', cat:'长期规划', phase:'长期', text:'建立个人十年财务目标'},
     {id:'xp2', cat:'长期规划', phase:'长期', text:'每年更新一次人生情景推演'},
     {id:'xp3', cat:'长期规划', phase:'长期', text:'建立导师与前辈人脉清单'},
-    {id:'xp4', cat:'长期规划', phase:'长期', text:'每年写一封给未来自己的信'}
+    {id:'xp4', cat:'长期规划', phase:'长期', text:'每年写一封给未来自己的信'},
+
+    /* 进阶补充 */
+    {id:'q1', cat:'学业', phase:'大三', text:'抽象代数入门（视兴趣）'},
+    {id:'q2', cat:'学业', phase:'大三', text:'点集拓扑入门（视兴趣）'},
+    {id:'q3', cat:'学业', phase:'大三', text:'微分几何入门（视兴趣）'},
+    {id:'q4', cat:'学业', phase:'大四', text:'泛函分析入门（视兴趣）'},
+    {id:'q5', cat:'学业', phase:'长期', text:'读一本数学史或数学思想类书'},
+    {id:'q6', cat:'学业', phase:'长期', text:'参加一次数学类活动的志愿或组织'},
+
+    {id:'q7', cat:'英语', phase:'长期', text:'每周做一次英文复述练习'},
+    {id:'q8', cat:'英语', phase:'大三', text:'学习学术演讲表达'},
+    {id:'q9', cat:'英语', phase:'大三', text:'读完一章英文数学教材'},
+    {id:'q10', cat:'英语', phase:'大四', text:'准备一份英文简历'},
+    {id:'q11', cat:'英语', phase:'大四', text:'参加一次英文面试模拟'},
+
+    {id:'q12', cat:'考研', phase:'大四', text:'收集目标院校复试细则'},
+    {id:'q13', cat:'考研', phase:'大四', text:'准备专业课名词解释手册'},
+    {id:'q14', cat:'考研', phase:'大三', text:'整理数学分析定理清单'},
+    {id:'q15', cat:'考研', phase:'大三', text:'整理高等代数结论清单'},
+    {id:'q16', cat:'考研', phase:'长期', text:'每月做一次全科时间分配检查'},
+    {id:'q17', cat:'考研', phase:'大四', text:'准备英语大小作文各 10 篇'},
+    {id:'q18', cat:'考研', phase:'大四', text:'参加一次考研模考并看排名'},
+    {id:'q19', cat:'考研', phase:'大四', text:'了解目标导师近年论文方向'},
+
+    {id:'q20', cat:'科研', phase:'大二', text:'学习使用 Overleaf 协作写论文'},
+    {id:'q21', cat:'科研', phase:'大二', text:'学习 Python 科学计算'},
+    {id:'q22', cat:'科研', phase:'大三', text:'参与一次数据采集或实验'},
+    {id:'q23', cat:'科研', phase:'大三', text:'学习如何写论文摘要'},
+    {id:'q24', cat:'科研', phase:'大三', text:'整理一份研究计划书'},
+    {id:'q25', cat:'科研', phase:'大三', text:'参加一次学术海报展示'},
+
+    {id:'q26', cat:'竞赛', phase:'大三', text:'CMC 决赛级难题训练'},
+    {id:'q27', cat:'竞赛', phase:'大三', text:'数模时间序列模型'},
+    {id:'q28', cat:'竞赛', phase:'大三', text:'数模评价模型（TOPSIS/AHP）'},
+    {id:'q29', cat:'竞赛', phase:'大三', text:'数模仿真（蒙特卡洛）'},
+    {id:'q30', cat:'竞赛', phase:'长期', text:'整理数模常用图表模板'},
+    {id:'q31', cat:'竞赛', phase:'大三', text:'参加一次跨校建模交流'},
+
+    {id:'q32', cat:'出国', phase:'大三', text:'了解目标项目语言小分要求'},
+    {id:'q33', cat:'出国', phase:'大四', text:'准备作品集或科研附件'},
+    {id:'q34', cat:'出国', phase:'大四', text:'了解毕业后工作签证时长'},
+    {id:'q35', cat:'出国', phase:'大四', text:'准备财力证明模板'},
+    {id:'q36', cat:'出国', phase:'长期', text:'参加一次海外校友分享会'},
+    {id:'q37', cat:'出国', phase:'大四', text:'了解留学保险要求'},
+
+    {id:'q38', cat:'就业', phase:'大三', text:'准备数据分析岗业务题'},
+    {id:'q39', cat:'就业', phase:'大四', text:'准备算法岗手撕代码'},
+    {id:'q40', cat:'就业', phase:'大三', text:'了解产品/运营岗（可选方向）'},
+    {id:'q41', cat:'就业', phase:'大三', text:'了解国企与银行科技岗招聘'},
+    {id:'q42', cat:'就业', phase:'大四', text:'准备一份英文简历'},
+    {id:'q43', cat:'就业', phase:'大三', text:'参加一次线下招聘会'},
+    {id:'q44', cat:'就业', phase:'大四', text:'了解实习转正流程'},
+    {id:'q45', cat:'就业', phase:'大四', text:'建立求职进度表'},
+
+    {id:'q46', cat:'投资', phase:'大二', text:'了解指数增强基金'},
+    {id:'q47', cat:'投资', phase:'大二', text:'了解红利指数与价值指数'},
+    {id:'q48', cat:'投资', phase:'长期', text:'学习最大回撤概念'},
+    {id:'q49', cat:'投资', phase:'长期', text:'设定每月投资上限'},
+    {id:'q50', cat:'投资', phase:'长期', text:'了解基金定投止盈策略'},
+    {id:'q51', cat:'投资', phase:'大三', text:'记录一次完整投资决策'},
+
+    {id:'q52', cat:'医保', phase:'大一', text:'了解校医院药品报销范围'},
+    {id:'q53', cat:'医保', phase:'大二', text:'了解住院报销起付线'},
+    {id:'q54', cat:'医保', phase:'大四', text:'了解医保关系转移接续'},
+    {id:'q55', cat:'医保', phase:'长期', text:'给家人留一份保障说明'},
+
+    {id:'q56', cat:'生活', phase:'长期', text:'建立每月预算表'},
+    {id:'q57', cat:'生活', phase:'大二', text:'学习基础记账与理财'},
+    {id:'q58', cat:'生活', phase:'长期', text:'每年整理一次证件与档案'},
+    {id:'q59', cat:'生活', phase:'长期', text:'建立睡眠记录'},
+    {id:'q60', cat:'生活', phase:'长期', text:'学习一种压力管理方法'},
+    {id:'q61', cat:'生活', phase:'长期', text:'每年做一次年度总结'},
+
+    {id:'q62', cat:'长期规划', phase:'长期', text:'建立个人能力雷达图'},
+    {id:'q63', cat:'长期规划', phase:'长期', text:'每年更新目标院校或行业清单'},
+    {id:'q64', cat:'长期规划', phase:'长期', text:'建立 5 年节点检查表'},
+    {id:'q65', cat:'长期规划', phase:'长期', text:'每年做一次“十年后的自己”访谈'}
   ];
 
   var CATS = ['全部','学业','英语','考研','科研','竞赛','出国','就业','投资','医保','生活','长期规划'];
@@ -675,9 +765,15 @@
 
   function priOf(t){ return t.pri || PRI_DEFAULT[t.cat] || '中'; }
 
+  var FOCUS_STAGES = ['大一','大二','大三','大四'];
+  var focusStage = state.focusStage || '大一';
+  if(FOCUS_STAGES.indexOf(focusStage) === -1) focusStage = '大一';
+
   var catFiltersEl = document.getElementById('catFilters');
   var phaseFiltersEl = document.getElementById('phaseFilters');
   var priFiltersEl = document.getElementById('priFilters');
+  var focusStagesEl = document.getElementById('focusStages');
+  var focusListEl = document.getElementById('focusList');
   var listEl = document.getElementById('taskList');
   var bankProgressEl = document.getElementById('bankProgress');
   var bankScopeEl = document.getElementById('bankScope');
@@ -759,6 +855,7 @@
         persist();
         updateBankProgress();
         updateProgress();
+        renderFocus();
       });
     });
   }
@@ -767,6 +864,46 @@
     var visible = currentVisible();
     var done = visible.filter(function(t){ return !!state.checks[t.id]; }).length;
     bankProgressEl.textContent = '已勾选 ' + done + ' / ' + visible.length;
+  }
+
+  /* ================= 今日聚焦 ================= */
+  function renderFocusStages(){
+    buildChips(focusStagesEl, FOCUS_STAGES, focusStage, function(v){
+      focusStage = v;
+      state.focusStage = v;
+      persist();
+      renderFocusStages();
+      renderFocus();
+    });
+  }
+
+  function renderFocus(){
+    var list = TASKS.filter(function(t){
+      return t.phase === focusStage && priOf(t) === '高' && !state.checks[t.id];
+    }).slice(0, 8);
+
+    if(!list.length){
+      focusListEl.innerHTML = '<div class="empty">当前阶段的高优先级任务已全部完成，或暂时没有新增任务。</div>';
+      return;
+    }
+
+    var html = '';
+    list.forEach(function(t){
+      html += '<label class="check"><input type="checkbox" data-focus-id="' + t.id + '">' +
+        '<span class="txt">' + t.text + '<span class="tag">' + t.cat + '</span></span></label>';
+    });
+    focusListEl.innerHTML = html;
+
+    focusListEl.querySelectorAll('input[data-focus-id]').forEach(function(cb){
+      var id = cb.getAttribute('data-focus-id');
+      cb.addEventListener('change', function(){
+        state.checks[id] = cb.checked;
+        persist();
+        renderFocus();
+        renderTasks();
+        updateProgress();
+      });
+    });
   }
 
   /* ================= 进度环 ================= */
@@ -883,6 +1020,8 @@
   /* ================= 初始化 ================= */
   renderFilters();
   renderTasks();
+  renderFocusStages();
+  renderFocus();
   computeMatrix();
   updateProgress();
 })();
