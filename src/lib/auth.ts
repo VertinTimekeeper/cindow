@@ -1,10 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "./db";
-import { noteLogUserId } from "./log";
+import { clientIpFromHeaders, noteLogUserId } from "./log";
 
 const SESSION_COOKIE = "cindow_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** 设备信息只用于列表展示与安全排查，截断避免异常长的头把行撑大 */
+const USER_AGENT_MAX = 512;
+const CLIENT_IP_MAX = 64;
 // 滑动续期节流：会话剩余寿命少于 29 天（即上次签发/续期已过 24 小时）时才续
 const SESSION_RENEW_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -28,8 +31,28 @@ function cookieOptions(expiresAt: Date) {
 }
 
 /**
+ * 当前请求的设备信息。
+ * 签名只可能在 Route Handler / Server Action 内发生；脚本或测试没有请求上下文时
+ * `headers()` 会抛错，这里按「没有设备信息」处理，不能因此让登录失败。
+ */
+async function requestClientMeta(): Promise<{ userAgent: string | null; ip: string | null }> {
+  try {
+    const requestHeaders = await headers();
+    const userAgent = requestHeaders.get("user-agent")?.trim();
+    const ip = clientIpFromHeaders(requestHeaders)?.trim();
+    return {
+      userAgent: userAgent ? userAgent.slice(0, USER_AGENT_MAX) : null,
+      ip: ip ? ip.slice(0, CLIENT_IP_MAX) : null,
+    };
+  } catch {
+    return { userAgent: null, ip: null };
+  }
+}
+
+/**
  * 登录成功时签发新 token，并删掉请求里带的旧 session 行（防会话固定）。
  * 登录成功即生成新 session token 并删旧行（台账「会话模型」）。
+ * 同时记录签发时的 User-Agent 与客户端 IP，供「登录设备」列表展示与安全排查。
  */
 export async function createSession(userId: string): Promise<string> {
   const store = await cookies();
@@ -40,7 +63,8 @@ export async function createSession(userId: string): Promise<string> {
 
   const token = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await prisma.session.create({ data: { id: token, userId, expiresAt } });
+  const { userAgent, ip } = await requestClientMeta();
+  await prisma.session.create({ data: { id: token, userId, expiresAt, userAgent, ip } });
 
   store.set(SESSION_COOKIE, token, cookieOptions(expiresAt));
   return token;

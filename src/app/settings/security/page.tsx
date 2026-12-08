@@ -40,6 +40,8 @@ export default async function SecuritySettingsPage() {
     createdLabel: DATE_TIME.format(session.createdAt),
     expiresLabel: DATE_TIME.format(session.expiresAt),
     current: session.current,
+    deviceLabel: session.deviceLabel,
+    ip: session.ip,
   }));
 
   return (

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { cookies } from "next/headers";
 import { authSecret } from "./auth-secret";
 import { prisma } from "./db";
+import { describeUserAgent } from "./session-device";
 
 /**
  * 登录设备（会话）列表与撤销。
@@ -9,7 +10,8 @@ import { prisma } from "./db";
  * 安全前提：Session.id 本身就是放在 httpOnly Cookie 里的登录令牌，绝不返回给前端。
  * 列表只回一个由 AUTH_SECRET 派生的不可逆 handle，撤销时再按 handle 反查本人会话行；
  * 这样即使列表接口被跨站读取，也拿不到别的设备的登录凭据。
- * 会话表没有 userAgent / IP 列（schema 不允许本轮改动），所以列表按「签发时间」而不是设备型号展示。
+ * 会话表记录签发时的 User-Agent 与客户端 IP，列表据此给出设备标签；
+ * 更早的会话没有这两列，回落成「未知设备」。
  */
 
 /** 与 src/lib/auth.ts 的 SESSION_COOKIE 保持一致；改 Cookie 名时两处必须同时改 */
@@ -24,6 +26,12 @@ export type AccountSessionView = {
   createdAt: Date;
   expiresAt: Date;
   current: boolean;
+  /** 签发时的原始 User-Agent；历史会话为 null */
+  userAgent: string | null;
+  /** 签发时的客户端 IP；历史会话为 null */
+  ip: string | null;
+  /** 由 User-Agent 折叠出的粗粒度设备标签，可直接展示 */
+  deviceLabel: string;
 };
 
 function handleOf(sessionId: string): string {
@@ -45,7 +53,7 @@ export async function listAccountSessions(userId: string): Promise<AccountSessio
     where: { userId, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
     take: MAX_LISTED_SESSIONS,
-    select: { id: true, createdAt: true, expiresAt: true },
+    select: { id: true, createdAt: true, expiresAt: true, userAgent: true, ip: true },
   });
 
   return rows.map((row) => ({
@@ -53,6 +61,9 @@ export async function listAccountSessions(userId: string): Promise<AccountSessio
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
     current: row.id === token,
+    userAgent: row.userAgent,
+    ip: row.ip,
+    deviceLabel: describeUserAgent(row.userAgent),
   }));
 }
 

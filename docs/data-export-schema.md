@@ -213,7 +213,7 @@
 `excludedFields` 会随包一起输出，便于导入方和审计方核对：
 
 - `account.passwordHash`、`account.totpSecret`、`account.totpEnabled`、`account.recoveryCodeHashes`、`account.mfaFailedAttempts`、`account.mfaLockedUntil`
-- `session.id`、`session.expiresAt`、`session.clientIp`
+- `session.id`、`session.expiresAt`、`session.ip`、`session.userAgent`
 - `otherUser.email`、`otherUser.passwordHash`、`otherUser.totpSecret`、`otherUser.recoveryCodeHashes`
 - `notification.dedupeKey`
 - `mediaSigningKey`、`authSecret`

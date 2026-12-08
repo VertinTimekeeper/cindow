@@ -11,6 +11,10 @@ export type SessionListItem = {
   createdLabel: string;
   expiresLabel: string;
   current: boolean;
+  /** 由 User-Agent 折叠出的设备标签 */
+  deviceLabel: string;
+  /** 签发时的客户端 IP；历史会话为 null */
+  ip: string | null;
 };
 
 /**
@@ -79,7 +83,7 @@ export function SessionPanel({ initial }: { initial: SessionListItem[] }) {
         <div>
           <h2 className="text-lg font-semibold">登录设备</h2>
           <p className="mt-1 text-xs text-muted">
-            站点不记录设备型号与 IP，只按会话签发时间列出；登录令牌本身不会出现在这里。
+            设备标签与 IP 来自登录请求，仅用于设备管理与安全排查；登录令牌本身不会出现在这里。
           </p>
         </div>
         <Button
@@ -96,8 +100,10 @@ export function SessionPanel({ initial }: { initial: SessionListItem[] }) {
         {sessions.map((session) => (
           <li key={session.handle} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-sm text-ink">
-                <span className="font-mono text-xs text-muted">会话 {session.handle.slice(0, 6)}</span>
+              <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
+                <span>{session.deviceLabel}</span>
+                <span className="font-mono text-2xs text-faint">{session.handle.slice(0, 6)}</span>
+                {session.ip && <span className="font-mono text-2xs text-muted">{session.ip}</span>}
                 {session.current && (
                   <span className="rounded-full bg-accent-soft px-2 py-0.5 text-2xs font-medium text-accent-strong">
                     当前设备
