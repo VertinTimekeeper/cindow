@@ -127,6 +127,13 @@
   #weekStat{font-size:12px;color:var(--text-muted);font-weight:400;margin-left:8px;}
   #weeklyList .check{border-bottom:1px solid var(--border);}
   #weeklyList .check:last-child{border-bottom:none;}
+  .sem-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);cursor:pointer;}
+  .sem-row:last-child{border-bottom:none;}
+  .sem-row:hover .sem-name{color:var(--brand);}
+  .sem-name{width:48px;font-size:13px;flex:none;}
+  .sem-bar{flex:1;height:8px;background:var(--surface-muted);border-radius:999px;overflow:hidden;}
+  .sem-bar span{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width .2s ease;}
+  .sem-num{width:92px;text-align:right;font-size:12px;color:var(--text-muted);flex:none;}
   .empty{color:var(--text-muted);font-size:13px;padding:20px 0;text-align:center;}
   .matrix-scroll{overflow-x:auto;}
   table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
@@ -232,6 +239,12 @@
     <h2>本周习惯<span id="weekStat"></span></h2>
     <p class="sub">每周一自动重置。习惯决定下限，任务决定上限。</p>
     <div id="weeklyList"></div>
+  </section>
+
+  <section class="card">
+    <h2>学期总览</h2>
+    <p class="sub">按阶段查看完成度，点击某一行直接跳到对应任务。</p>
+    <div id="semesterList"></div>
   </section>
 
   <section class="card">
@@ -989,6 +1002,7 @@
         updateProgress();
         renderFocus();
         renderMonth();
+        renderSemester();
       });
     });
   }
@@ -1035,6 +1049,7 @@
         renderFocus();
         renderTasks();
         renderMonth();
+        renderSemester();
         updateProgress();
       });
     });
@@ -1087,6 +1102,7 @@
         renderMonth();
         renderTasks();
         renderFocus();
+        renderSemester();
         updateProgress();
       });
     });
@@ -1136,6 +1152,7 @@
     renderFocusStages();
     renderFocus();
     renderMonth();
+    renderSemester();
     computeMatrix();
     updateProgress();
   }
@@ -1209,6 +1226,34 @@
         state.weekly.done[id] = cb.checked;
         persist();
         renderWeekly();
+      });
+    });
+  }
+
+  /* ================= 学期总览 ================= */
+  function renderSemester(){
+    var wrap = document.getElementById('semesterList');
+    if(!wrap) return;
+    var phases = ['大一','大二','大三','大四','长期'];
+    var html = '';
+    phases.forEach(function(ph){
+      var list = TASKS.filter(function(t){ return t.phase === ph; });
+      var total = list.length;
+      var done = list.filter(function(t){ return !!state.checks[t.id]; }).length;
+      var pct = total ? Math.round(done / total * 100) : 0;
+      html += '<div class="sem-row" data-sem="' + ph + '">' +
+        '<span class="sem-name">' + ph + '</span>' +
+        '<span class="sem-bar"><span style="width:' + pct + '%"></span></span>' +
+        '<span class="sem-num">' + done + ' / ' + total + '</span></div>';
+    });
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('.sem-row').forEach(function(row){
+      row.addEventListener('click', function(){
+        currentPhase = row.getAttribute('data-sem');
+        renderFilters();
+        renderTasks();
+        var bank = document.getElementById('taskBank');
+        if(bank && bank.scrollIntoView) bank.scrollIntoView({behavior:'smooth', block:'start'});
       });
     });
   }
@@ -1342,6 +1387,7 @@
   renderFocus();
   renderMonth();
   renderWeekly();
+  renderSemester();
   computeMatrix();
   updateProgress();
 })();
