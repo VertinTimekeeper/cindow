@@ -76,6 +76,10 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
+  // 登录设备信息：用于「登录设备列表」与安全排查。
+  // 历史会话没有这两列，保持可空；ip 按客户端上报的原样存字符串，避免非法地址阻断签发。
+  userAgent String?
+  ip        String?
 
   @@index([userId])
 }
