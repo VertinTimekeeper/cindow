@@ -1,10 +1,11 @@
 import path from "node:path";
-import { rename, rm, writeFile } from "node:fs/promises";
+import { rename, rm, statfs, writeFile } from "node:fs/promises";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { apiError, fromPrismaError } from "@/lib/errors";
 import { ok, str } from "@/lib/http";
-import { MEDIA_ROOT, ensureDir } from "@/lib/media";
+import { MEDIA_ROOT, ensureDir, probeDurationMs } from "@/lib/media";
+import { MAX_VIDEO_DURATION_MS } from "@/server/media/limits";
 import { enqueueTranscode } from "@/server/media/transcodeQueue";
 import { withRouteLog } from "@/lib/route-log";
 
@@ -14,12 +15,22 @@ export const maxDuration = 600;
 const MAX_BYTES = 2 * 1024 * 1024 * 1024;
 /** 与分片路径共用 staging/<userId>/ 暂存区：先写暂存目录，再 rename 进媒体目录，失败时整目录清掉 */
 const STAGING_ROOT = path.join(MEDIA_ROOT, "staging");
+const DISK_REJECT_RATIO = 0.85;
 const EXT_BY_TYPE: Record<string, string> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "video/quicktime": "mov",
   "video/x-matroska": "mkv",
 };
+
+async function diskStatus() {
+  await ensureDir(MEDIA_ROOT);
+  const stats = await statfs(MEDIA_ROOT);
+  const blockSize = Number(stats.bsize);
+  const total = Number(stats.blocks) * blockSize;
+  const free = Number(stats.bavail) * blockSize;
+  return { free, usedRatio: total > 0 ? 1 - free / total : 0 };
+}
 
 function safeExt(file: File): string {
   const byType = EXT_BY_TYPE[file.type];
@@ -57,6 +68,19 @@ async function handlePOST(req: Request) {
   if (!(file instanceof File)) return apiError(400, "INVALID_INPUT", "请选择视频文件");
   if (file.size === 0) return apiError(400, "INVALID_INPUT", "文件为空");
   if (file.size > MAX_BYTES) return apiError(413, "FILE_TOO_LARGE", "单个文件不能超过 2GB");
+
+  // 与分片上传同一口径：磁盘 ≥85% 或余量不足 1.5 倍文件大小都直接拒绝
+  const disk = await diskStatus();
+  if (disk.usedRatio >= DISK_REJECT_RATIO) {
+    return apiError(507, "INSUFFICIENT_STORAGE", "服务器存储空间不足，请稍后重试", {
+      "Retry-After": "60",
+    });
+  }
+  if (disk.free < file.size * 1.5) {
+    return apiError(507, "INSUFFICIENT_STORAGE", "剩余空间不足以容纳该文件及其转码产物，请稍后重试", {
+      "Retry-After": "60",
+    });
+  }
 
   const title = str(form.get("title"), 120) || file.name.replace(/\.[^.]+$/, "").slice(0, 120);
   const description = str(form.get("description"), 5000);
@@ -111,6 +135,15 @@ async function handlePOST(req: Request) {
     // 先写暂存目录：写完再整体 rename 进媒体目录，播放侧永远不会看到半个文件
     await ensureDir(tmpDir);
     await writeFile(originalPath, Buffer.from(await file.arrayBuffer()));
+
+    // Route Handler 这一道时长闸：ffprobe 拿不到时长时不拦，交给 worker 再查
+    const durationMs = await probeDurationMs(originalPath);
+    if (durationMs > MAX_VIDEO_DURATION_MS) {
+      await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      await prisma.video.update({ where: { id: video.id }, data: { status: "failed" } }).catch(() => {});
+      return apiError(400, "VIDEO_TOO_LONG", "视频时长超过 120 分钟上限，该文件已拒绝并清理");
+    }
+
     await ensureDir(MEDIA_ROOT);
     await rename(tmpDir, dir);
 

@@ -80,7 +80,22 @@ let admin: Client;
 let client: Client;
 let prisma: PrismaClient;
 
+/**
+ * 无本地 PostgreSQL 时跳过，而不是让整个测试文件在收集阶段就失败。
+ * 与 tests/critical/helpers/temp-db.ts 的约定保持一致。
+ */
+let dbAvailable = false;
+try {
+  const probe = new Client({ connectionString: urlWithDatabase(BASE_URL, "postgres") });
+  await probe.connect();
+  await probe.end();
+  dbAvailable = true;
+} catch {
+  console.warn(`[purge] 跳过数据库用例：无法连接本地 PostgreSQL（${BASE_URL}）`);
+}
+
 beforeAll(async () => {
+  if (!dbAvailable) return;
   admin = new Client({ connectionString: urlWithDatabase(BASE_URL, "postgres") });
   await admin.connect();
   await admin.query(`CREATE DATABASE "${DB_NAME}"`);
@@ -94,6 +109,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  if (!dbAvailable) return;
   await prisma?.$disconnect().catch(() => {});
   await client?.end().catch(() => {});
   if (admin) {
@@ -104,6 +120,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  if (!dbAvailable) return;
   await client.query('TRUNCATE TABLE "Comment", "VideoSource", "Video" CASCADE');
   await rm(MEDIA_ROOT, { recursive: true, force: true });
   await mkdir(MEDIA_ROOT, { recursive: true });
@@ -165,7 +182,7 @@ async function countRows(table: "Video" | "Comment"): Promise<number> {
   return result.rows[0].n;
 }
 
-describe("软删视频物理清理", () => {
+describe.skipIf(!dbAvailable)("软删视频物理清理", () => {
   it("未满 30 天：不删行，也不动媒体目录", async () => {
     await insertVideo({
       id: "vid-fresh",
@@ -334,7 +351,7 @@ describe("软删视频物理清理", () => {
   });
 });
 
-describe("评论占位过期清理", () => {
+describe.skipIf(!dbAvailable)("评论占位过期清理", () => {
   it("有子回复的过期占位保留，无子回复的删除，未到期的不动", async () => {
     await insertVideo({ id: "vid-comments", deletedAt: null });
 
@@ -432,7 +449,7 @@ describe("评论占位过期清理", () => {
   });
 });
 
-describe("组合入口 purgeDeleted", () => {
+describe.skipIf(!dbAvailable)("组合入口 purgeDeleted", () => {
   it("dry-run 同时报告视频与评论，不产生任何变更", async () => {
     await insertVideo({
       id: "vid-both",

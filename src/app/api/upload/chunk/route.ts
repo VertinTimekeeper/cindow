@@ -98,6 +98,12 @@ async function handlePOST(req: Request) {
       "Retry-After": "60",
     });
   }
+  // 首片先确认剩余空间能容纳整份文件并留出转码产物余量（≥ 文件大小 ×1.5）
+  if (index === 0 && disk.free < fileSize * 1.5) {
+    return apiError(507, "INSUFFICIENT_STORAGE", "剩余空间不足以容纳该文件及其转码产物，请稍后重试", {
+      "Retry-After": "60",
+    });
+  }
 
   const userDir = path.join(STAGING_ROOT, user.id);
   const dir = path.join(userDir, uploadId);

@@ -2,23 +2,31 @@
 #
 # 本地检查（替代远程 CI 的最低门槛）
 #
-# 依次执行：依赖安装（已装则跳过）→ prisma generate → 类型检查 → 构建
+# 依次执行：依赖安装（已装则跳过）→ prisma generate → 类型检查 → 契约测试 → schema 审计 → 构建
 # 任一步失败立即以非零码退出，可直接用于 pre-push 钩子或手动执行。
 #
 # 用法：
 #   bash scripts/check.sh
-#   bash scripts/check.sh --skip-build     # 只想快速做类型检查时
+#   bash scripts/check.sh --skip-build     # 跳过构建，仍跑类型检查、契约测试与 schema 审计
 #
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT"
 
+# 让 prisma / audit-schema 能读到本地 DATABASE_URL 等配置
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env
+  set +a
+fi
+
 SKIP_BUILD=0
 for arg in "$@"; do
   case "$arg" in
     --skip-build) SKIP_BUILD=1 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "未知参数：$arg（可用：--skip-build）" >&2; exit 2 ;;
   esac
 done
@@ -56,7 +64,17 @@ step "类型检查"
 npx tsc --noEmit || fail "类型检查未通过"
 ok "无类型错误"
 
-# 4) 构建
+# 4) 契约测试（无本地 PostgreSQL 时数据库用例会自行跳过）
+step "契约测试"
+npx vitest run --config tests/vitest.config.mts || fail "契约测试未通过"
+ok "契约测试通过"
+
+# 5) schema 漂移审计（只读比对，不执行任何 DDL）
+step "schema 审计"
+node scripts/audit-schema.mjs || fail "schema 与数据库结构不一致或无法连接数据库"
+ok "schema 一致"
+
+# 6) 构建
 if [ "$SKIP_BUILD" = "1" ]; then
   step "构建"
   ok "已按 --skip-build 跳过"
