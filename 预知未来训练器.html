@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>预知未来训练器</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--success:#1dc981;--warning:#efaa17;--danger:#e8463a;
+    --radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:820px;margin:0 auto;padding:32px 20px 80px;}
+  h1{font-size:24px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sub{color:var(--text-muted);font-size:13px;margin:0 0 24px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:22px 24px;margin-bottom:18px;}
+  .card h2{font-size:16px;margin:0 0 4px;font-weight:600;}
+  .card .desc{color:var(--text-muted);font-size:12px;margin:0 0 16px;}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;}
+  .field label{font-size:13px;color:var(--text);flex:1;}
+  .field input,.field select{
+    width:120px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;
+    font-family:var(--font);font-size:13px;color:var(--text);background:var(--surface-muted);text-align:right;
+  }
+  .field input:focus,.field select:focus{outline:none;border-color:var(--brand);background:#fff;}
+  .result{
+    background:var(--brand-soft);border-radius:var(--radius);padding:14px 16px;margin-top:14px;
+    font-size:13px;color:var(--text);
+  }
+  .result strong{font-size:18px;color:var(--brand);font-weight:600;}
+  .hint{font-size:12px;color:var(--text-muted);margin-top:6px;}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+  .row input{flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-family:var(--font);font-size:13px;background:var(--surface-muted);color:var(--text);}
+  .row input:focus{outline:none;border-color:var(--brand);background:#fff;}
+  .row .rlabel{flex:1.2;}
+  .btn{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:var(--font);font-size:13px;padding:7px 14px;border-radius:var(--radius);cursor:pointer;}
+  .btn:hover{border-color:var(--brand);color:var(--brand);}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .btn.primary:hover{background:#3c2eca;color:#fff;}
+  .row .del{border:none;background:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:0 6px;}
+  .row .del:hover{color:var(--danger);}
+  .table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;}
+  .table th,.table td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:left;}
+  .table th{font-weight:500;color:var(--text-muted);font-size:12px;}
+  .empty{color:var(--text-muted);font-size:13px;padding:16px 0;}
+  .score{font-size:15px;font-weight:600;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:28px;}
+  @media (max-width:560px){
+    .field input,.field select{width:96px;}
+    .row{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>预知未来训练器</h1>
+  <p class="sub">你不能预知未来，但可以量化不确定性。四个工具：贝叶斯更新、期望值、复利、校准评分。</p>
+
+  <section class="card">
+    <h2>1. 贝叶斯更新</h2>
+    <p class="desc">看到新证据后，把先验判断更新为后验。公式：P(H|E) = P(E|H)P(H) / [P(E|H)P(H) + P(E|¬H)(1−P(H))]</p>
+    <div class="field"><label>先验 P(H)：我认为事件成立的概率（%）</label><input id="prior" type="number" min="0" max="100" value="40"></div>
+    <div class="field"><label>似然 P(E|H)：若成立，看到证据的概率（%）</label><input id="lkh" type="number" min="0" max="100" value="80"></div>
+    <div class="field"><label>误报 P(E|¬H)：若不成立，仍看到证据的概率（%）</label><input id="lfp" type="number" min="0" max="100" value="20"></div>
+    <div class="result" id="bayesOut">后验概率：<strong>—</strong></div>
+  </section>
+
+  <section class="card">
+    <h2>2. 期望值与风险</h2>
+    <p class="desc">给每个情形估概率和结果值，算出期望与波动。概率总和应接近 100%。</p>
+    <div id="evRows"></div>
+    <button class="btn" id="addEv">+ 增加情形</button>
+    <div class="result" id="evOut">期望值：<strong>—</strong></div>
+  </section>
+
+  <section class="card">
+    <h2>3. 复利与定投模拟</h2>
+    <p class="desc">按月复利估算长期结果。仅作数学演示，不构成投资建议。</p>
+    <div class="field"><label>初始本金（元）</label><input id="cInit" type="number" min="0" value="10000"></div>
+    <div class="field"><label>每月追加（元）</label><input id="cMonth" type="number" min="0" value="1000"></div>
+    <div class="field"><label>年化收益率（%）</label><input id="cRate" type="number" min="0" max="100" value="8"></div>
+    <div class="field"><label>年数</label><input id="cYears" type="number" min="1" max="60" value="10"></div>
+    <div class="result" id="cOut">期末金额：<strong>—</strong></div>
+  </section>
+
+  <section class="card">
+    <h2>4. 校准评分（Brier）</h2>
+    <p class="desc">记录你做过概率判断的事，事后打分。Brier 越低越准：0.25 相当于瞎猜，0.10 以下不错。</p>
+    <div class="row">
+      <input id="bDesc" class="rlabel" type="text" placeholder="事件描述，如：期末高数能上 85">
+      <input id="bProb" type="number" min="0" max="100" placeholder="概率%">
+      <select id="bOutcome" style="width:110px;padding:7px;border:1px solid var(--border);border-radius:6px;font-family:var(--font);font-size:13px;">
+        <option value="1">已发生</option>
+        <option value="0">未发生</option>
+      </select>
+      <button class="btn primary" id="bAdd">记录</button>
+    </div>
+    <div id="bList"></div>
+    <div class="result" id="bScore">Brier 分数：<strong>—</strong></div>
+  </section>
+
+  <footer>把判断写下来，让准确率可测量</footer>
+</div>
+
+<script>
+(function(){
+  function num(id, dv){
+    var el = document.getElementById(id);
+    var v = parseFloat(el.value);
+    return isNaN(v) ? dv : v;
+  }
+
+  /* ---------- 1. 贝叶斯 ---------- */
+  function calcBayes(){
+    var p = Math.min(100, Math.max(0, num('prior', 40))) / 100;
+    var ph = Math.min(100, Math.max(0, num('lkh', 80))) / 100;
+    var pf = Math.min(100, Math.max(0, num('lfp', 20))) / 100;
+    var denom = ph * p + pf * (1 - p);
+    var out = document.getElementById('bayesOut');
+    if(denom === 0){
+      out.innerHTML = '后验概率：<strong>—</strong><div class="hint">证据在两种情况下都不会出现，无法更新。</div>';
+      return;
+    }
+    var post = (ph * p) / denom;
+    var pct = (post * 100).toFixed(1);
+    var before = (p * 100).toFixed(1);
+    out.innerHTML = '后验概率：<strong>' + pct + '%</strong>' +
+      '<div class="hint">先验 ' + before + '% → 看到证据后更新为 ' + pct + '%。</div>';
+  }
+  ['prior','lkh','lfp'].forEach(function(id){
+    document.getElementById(id).addEventListener('input', calcBayes);
+  });
+
+  /* ---------- 2. 期望值 ---------- */
+  function evRow(label, prob, val){
+    var div = document.createElement('div');
+    div.className = 'row';
+    div.innerHTML =
+      '<input class="rlabel" type="text" value="' + label + '" placeholder="情形名">' +
+      '<input type="number" value="' + prob + '" placeholder="概率%">' +
+      '<input type="number" value="' + val + '" placeholder="结果值">' +
+      '<button class="del" type="button" title="删除">×</button>';
+    div.querySelector('.del').addEventListener('click', function(){
+      div.remove();
+      calcEV();
+    });
+    div.querySelectorAll('input').forEach(function(inp){
+      inp.addEventListener('input', calcEV);
+    });
+    document.getElementById('evRows').appendChild(div);
+  }
+
+  function calcEV(){
+    var rows = document.getElementById('evRows').querySelectorAll('.row');
+    var probs = [], vals = [], sumP = 0, ev = 0;
+    rows.forEach(function(r){
+      var ins = r.querySelectorAll('input');
+      var p = parseFloat(ins[1].value);
+      var v = parseFloat(ins[2].value);
+      if(isNaN(p)) p = 0;
+      if(isNaN(v)) v = 0;
+      p = p / 100;
+      sumP += p;
+      probs.push(p);
+      vals.push(v);
+      ev += p * v;
+    });
+    var variance = 0;
+    rows.forEach(function(r, i){
+      variance += probs[i] * Math.pow(vals[i] - ev, 2);
+    });
+    var sd = Math.sqrt(variance);
+    var out = document.getElementById('evOut');
+    if(!rows.length){
+      out.innerHTML = '期望值：<strong>—</strong>';
+      return;
+    }
+    out.innerHTML = '期望值：<strong>' + ev.toFixed(1) + '</strong>' +
+      '<div class="hint">概率合计 ' + (sumP * 100).toFixed(0) + '% ｜ 标准差 ' + sd.toFixed(1) +
+      ' ｜ 波动越大，结果越不确定。</div>';
+  }
+
+  document.getElementById('addEv').addEventListener('click', function(){
+    evRow('新情形', 0, 0);
+    calcEV();
+  });
+
+  /* ---------- 3. 复利 ---------- */
+  function calcCompound(){
+    var init = num('cInit', 0);
+    var monthly = num('cMonth', 0);
+    var rate = Math.min(100, Math.max(0, num('cRate', 8))) / 100;
+    var years = Math.min(60, Math.max(1, num('cYears', 10)));
+    var mr = Math.pow(1 + rate, 1 / 12) - 1;
+    var balance = init;
+    var invested = init;
+    var months = Math.round(years * 12);
+    for(var i = 0; i < months; i++){
+      balance = balance * (1 + mr) + monthly;
+      invested += monthly;
+    }
+    var profit = balance - invested;
+    var out = document.getElementById('cOut');
+    out.innerHTML = '期末金额：<strong>' + balance.toFixed(0) + ' 元</strong>' +
+      '<div class="hint">累计投入 ' + invested.toFixed(0) + ' 元 ｜ 收益 ' + profit.toFixed(0) +
+      ' 元 ｜ 收益占比 ' + (invested ? (profit / invested * 100).toFixed(0) : 0) + '%</div>';
+  }
+  ['cInit','cMonth','cRate','cYears'].forEach(function(id){
+    document.getElementById(id).addEventListener('input', calcCompound);
+  });
+
+  /* ---------- 4. 校准 ---------- */
+  var KEY = 'future_trainer_v1';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ state = {}; }
+  if(!state.entries) state.entries = [];
+
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+
+  function renderBrier(){
+    var listEl = document.getElementById('bList');
+    var scoreEl = document.getElementById('bScore');
+    if(!state.entries.length){
+      listEl.innerHTML = '<div class="empty">还没有记录。每做一次概率判断，就记一条。</div>';
+      scoreEl.innerHTML = 'Brier 分数：<strong>—</strong>';
+      return;
+    }
+    var html = '<table class="table"><thead><tr><th>事件</th><th>概率</th><th>结果</th><th>得分</th><th></th></tr></thead><tbody>';
+    var sum = 0;
+    state.entries.forEach(function(e, i){
+      var p = e.p / 100;
+      var o = e.o;
+      var s = Math.pow(p - o, 2);
+      sum += s;
+      html += '<tr><td>' + e.d + '</td><td>' + e.p + '%</td><td>' + (o ? '发生' : '未发生') +
+        '</td><td>' + s.toFixed(3) + '</td><td><button class="del" data-i="' + i + '">×</button></td></tr>';
+    });
+    html += '</tbody></table>';
+    listEl.innerHTML = html;
+    var brier = sum / state.entries.length;
+    var level = brier < 0.1 ? '很准' : brier < 0.2 ? '不错' : brier < 0.25 ? '一般，接近瞎猜' : '偏差较大，需要校准';
+    scoreEl.innerHTML = 'Brier 分数：<strong>' + brier.toFixed(3) + '</strong>' +
+      '<div class="hint">共 ' + state.entries.length + ' 条 ｜ ' + level + ' ｜ 0.25 = 瞎猜，越低越好。</div>';
+    listEl.querySelectorAll('.del').forEach(function(b){
+      b.addEventListener('click', function(){
+        state.entries.splice(parseInt(b.getAttribute('data-i'), 10), 1);
+        persist();
+        renderBrier();
+      });
+    });
+  }
+
+  document.getElementById('bAdd').addEventListener('click', function(){
+    var d = document.getElementById('bDesc').value.trim();
+    var p = parseFloat(document.getElementById('bProb').value);
+    var o = parseInt(document.getElementById('bOutcome').value, 10);
+    if(!d || isNaN(p)) return;
+    p = Math.min(100, Math.max(0, p));
+    state.entries.push({d: d, p: p, o: o});
+    persist();
+    document.getElementById('bDesc').value = '';
+    document.getElementById('bProb').value = '';
+    renderBrier();
+  });
+
+  /* ---------- 初始化 ---------- */
+  evRow('乐观', 20, 100);
+  evRow('中性', 60, 40);
+  evRow('悲观', 20, -20);
+  calcBayes();
+  calcEV();
+  calcCompound();
+  renderBrier();
+})();
+</script>
+</body>
+</html>
