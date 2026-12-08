@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>未来十年作战仪表盘</title>
+<style>
+  :root{
+    --bg:#f4f4f6;
+    --surface:#ffffff;
+    --surface-muted:#f7f7f8;
+    --text:#171717;
+    --text-muted:#52525b;
+    --border:rgba(23,23,23,0.10);
+    --brand:#4b3fe3;
+    --brand-soft:#eef0ff;
+    --brand-strong:#3c2eca;
+    --success:#1dc981;
+    --warning:#efaa17;
+    --radius:8px;
+    --radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,0.04),0 8px 24px rgba(23,23,23,0.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font);
+    font-size:14px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px;}
+  header.hero{
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+    flex-wrap:wrap;margin-bottom:24px;
+  }
+  .hero h1{font-size:24px;line-height:1.3;margin:0 0 6px;font-weight:600;letter-spacing:-0.01em;}
+  .hero p{margin:0;color:var(--text-muted);font-size:13px;}
+  .btn{
+    appearance:none;border:1px solid var(--border);background:var(--surface);
+    color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;
+    padding:9px 16px;border-radius:var(--radius);cursor:pointer;
+    transition:border-color .12s ease,background .12s ease;
+  }
+  .btn:hover{border-color:var(--brand);color:var(--brand);}
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand);}
+  .btn.primary:hover{background:var(--brand-strong);color:#fff;}
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius-card);box-shadow:var(--shadow);
+    padding:24px;margin-bottom:20px;
+  }
+  .card h2{font-size:16px;margin:0 0 4px;font-weight:600;}
+  .card .sub{color:var(--text-muted);font-size:12px;margin:0 0 20px;}
+  .progress-row{display:flex;align-items:center;gap:28px;flex-wrap:wrap;}
+  .ring{position:relative;width:120px;height:120px;flex:none;}
+  .ring svg{transform:rotate(-90deg);display:block;}
+  .ring .val{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+  }
+  .ring .val strong{font-size:26px;font-weight:600;letter-spacing:-0.02em;}
+  .ring .val span{font-size:11px;color:var(--text-muted);}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;flex:1;}
+  .stat{background:var(--surface-muted);border-radius:var(--radius);padding:14px 16px;}
+  .stat .num{font-size:20px;font-weight:600;}
+  .stat .lbl{font-size:12px;color:var(--text-muted);}
+  .phase{border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;}
+  .phase-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;}
+  .phase-head strong{font-size:14px;}
+  .phase-head em{font-style:normal;font-size:12px;color:var(--brand);font-weight:500;}
+  label.check{
+    display:flex;align-items:flex-start;gap:10px;padding:7px 0;cursor:pointer;
+    font-size:13.5px;line-height:1.5;
+  }
+  label.check input{
+    appearance:none;width:17px;height:17px;flex:none;margin-top:2px;
+    border:1.5px solid #c9c9cf;border-radius:4px;background:#fff;cursor:pointer;
+    position:relative;transition:background .12s ease,border-color .12s ease;
+  }
+  label.check input:checked{background:var(--brand);border-color:var(--brand);}
+  label.check input:checked::after{
+    content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;
+    border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
+  }
+  label.check input:checked + .txt{color:var(--text-muted);text-decoration:line-through;}
+  .matrix-scroll{overflow-x:auto;}
+  table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
+  table.matrix th,table.matrix td{
+    border-bottom:1px solid var(--border);padding:10px 8px;text-align:center;font-size:13px;
+  }
+  table.matrix th:first-child,table.matrix td:first-child{text-align:left;width:150px;}
+  table.matrix thead th{font-weight:500;color:var(--text-muted);font-size:12px;}
+  table.matrix input[type=number]{
+    width:56px;padding:6px;border:1px solid var(--border);border-radius:6px;
+    font-family:var(--font);font-size:13px;text-align:center;
+  }
+  table.matrix input[type=number]:focus{outline:none;border-color:var(--brand);}
+  .total{font-weight:600;font-size:15px;color:var(--text);}
+  .best{color:var(--brand);}
+  .best-row td{background:var(--brand-soft);}
+  .badge{
+    display:inline-block;font-size:11px;font-weight:500;color:var(--brand);
+    background:var(--brand-soft);border-radius:999px;padding:2px 8px;margin-left:6px;
+  }
+  .weights{font-size:12px;color:var(--text-muted);margin:0 0 14px;}
+  textarea{
+    width:100%;min-height:74px;resize:vertical;padding:12px;border:1px solid var(--border);
+    border-radius:var(--radius);font-family:var(--font);font-size:13.5px;line-height:1.6;
+    color:var(--text);background:var(--surface-muted);
+  }
+  textarea:focus{outline:none;border-color:var(--brand);background:#fff;}
+  .review-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .review-item label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px;}
+  .saved{font-size:11px;color:var(--success);margin-left:8px;opacity:0;transition:opacity .2s ease;}
+  .saved.show{opacity:1;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:32px;}
+  @media (max-width:640px){
+    .wrap{padding:20px 14px 60px;}
+    .stat-grid{grid-template-columns:1fr;}
+    .review-grid{grid-template-columns:1fr;}
+    .hero h1{font-size:20px;}
+  }
+  @media print{
+    body{background:#fff;}
+    .btn{display:none;}
+    .card{box-shadow:none;break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <h1>未来十年作战仪表盘</h1>
+      <p>不预测未来，只购买选择权。勾选进度、给方向打分、每周复盘。</p>
+    </div>
+    <button class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+  </header>
+
+  <section class="card">
+    <h2>总进度</h2>
+    <p class="sub">数据只保存在本地浏览器，清除浏览器数据会丢失。</p>
+    <div class="progress-row">
+      <div class="ring">
+        <svg width="120" height="120" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#ececf0" stroke-width="10"/>
+          <circle id="ringBar" cx="60" cy="60" r="52" fill="none" stroke="#4b3fe3"
+                  stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+        </svg>
+        <div class="val"><strong id="pct">0%</strong><span>已完成</span></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat"><div class="num" id="doneCount">0</div><div class="lbl">已完成任务</div></div>
+        <div class="stat"><div class="num" id="totalCount">0</div><div class="lbl">任务总数</div></div>
+        <div class="stat"><div class="num" id="bestName">—</div><div class="lbl">当前最优方向</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>90 天启动计划</h2>
+    <p class="sub">先把地基打稳，再谈方向。三项验收：能证极限定理、四级模考 500+、GitHub 有项目。</p>
+
+    <div class="phase">
+      <div class="phase-head"><strong>第 1 阶段 · 第 1–30 天</strong><em>地基启动</em></div>
+      <label class="check"><input type="checkbox" data-id="d1"><span class="txt">数学分析推进到极限与连续，能独立证明基本定理</span></label>
+      <label class="check"><input type="checkbox" data-id="d2"><span class="txt">四级核心词汇第一轮，每天 50 个</span></label>
+      <label class="check"><input type="checkbox" data-id="d3"><span class="txt">装好 Python 与 Git，跑通第一个脚本</span></label>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><strong>第 2 阶段 · 第 31–60 天</strong><em>形成节奏</em></div>
+      <label class="check"><input type="checkbox" data-id="d4"><span class="txt">一元微分与积分过完，错题本建立</span></label>
+      <label class="check"><input type="checkbox" data-id="d5"><span class="txt">四级真题完成 3 套并精读</span></label>
+      <label class="check"><input type="checkbox" data-id="d6"><span class="txt">写出一个 Python 小工具</span></label>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><strong>第 3 阶段 · 第 61–90 天</strong><em>产出作品</em></div>
+      <label class="check"><input type="checkbox" data-id="d7"><span class="txt">高等代数推进到矩阵与线性方程组</span></label>
+      <label class="check"><input type="checkbox" data-id="d8"><span class="txt">四级模考一次，目标 500+</span></label>
+      <label class="check"><input type="checkbox" data-id="d9"><span class="txt">GitHub 上传第一个可运行项目</span></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>第一年 12 个月任务</h2>
+    <p class="sub">每月只抓一个重点，完成即打勾。</p>
+    <label class="check"><input type="checkbox" data-id="m1"><span class="txt">第 1 月：摸清培养方案、保研比例、考研去向</span></label>
+    <label class="check"><input type="checkbox" data-id="m2"><span class="txt">第 2 月：极限、连续、导数，能独立推导</span></label>
+    <label class="check"><input type="checkbox" data-id="m3"><span class="txt">第 3 月：四级词汇启动，完成报名</span></label>
+    <label class="check"><input type="checkbox" data-id="m4"><span class="txt">第 4 月：Python 基础，做一件小事</span></label>
+    <label class="check"><input type="checkbox" data-id="m5"><span class="txt">第 5 月：做一套 CMC 真题，了解数模</span></label>
+    <label class="check"><input type="checkbox" data-id="m6"><span class="txt">第 6 月：第一次复盘，判断兴趣方向</span></label>
+    <label class="check"><input type="checkbox" data-id="m7"><span class="txt">第 7 月：暑假自学一门进阶课 + 读一本书</span></label>
+    <label class="check"><input type="checkbox" data-id="m8"><span class="txt">第 8 月：四级真题刷完 5 套</span></label>
+    <label class="check"><input type="checkbox" data-id="m9"><span class="txt">第 9 月：CMC 专项训练，组固定学习小组</span></label>
+    <label class="check"><input type="checkbox" data-id="m10"><span class="txt">第 10 月：参加 CMC 初赛（若时间合适）</span></label>
+    <label class="check"><input type="checkbox" data-id="m11"><span class="txt">第 11 月：建立信息源清单，只留 5 个</span></label>
+    <label class="check"><input type="checkbox" data-id="m12"><span class="txt">第 12 月：年度复盘，写下明年三个数字目标</span></label>
+  </section>
+
+  <section class="card">
+    <h2>大二下"四选一"决策矩阵</h2>
+    <p class="sub">每个方向按五个维度打 1–5 分，系统按权重自动算总分（满分 100）。分数接近时，选失败后最容易回到另一条路的方向。</p>
+    <p class="weights">权重：兴趣 30% ｜ 能力 25% ｜ 家庭资金 20% ｜ 风险承受 15% ｜ 长期目标 10%</p>
+    <div class="matrix-scroll">
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>方向</th><th>兴趣</th><th>能力</th><th>家庭资金</th><th>风险承受</th><th>长期目标</th><th>加权总分</th>
+          </tr>
+        </thead>
+        <tbody id="matrixBody">
+          <tr data-opt="国内读研">
+            <td>国内读研</td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="interest"></td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="ability"></td>
+            <td><input type="number" min="1" max="5" value="5" data-dim="money"></td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="risk"></td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="goal"></td>
+            <td class="total">—</td>
+          </tr>
+          <tr data-opt="出国深造">
+            <td>出国深造</td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="interest"></td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="ability"></td>
+            <td><input type="number" min="1" max="5" value="2" data-dim="money"></td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="risk"></td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="goal"></td>
+            <td class="total">—</td>
+          </tr>
+          <tr data-opt="直接就业">
+            <td>直接就业</td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="interest"></td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="ability"></td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="money"></td>
+            <td><input type="number" min="1" max="5" value="4" data-dim="risk"></td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="goal"></td>
+            <td class="total">—</td>
+          </tr>
+          <tr data-opt="考公考编">
+            <td>考公考编</td>
+            <td><input type="number" min="1" max="5" value="2" data-dim="interest"></td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="ability"></td>
+            <td><input type="number" min="1" max="5" value="5" data-dim="money"></td>
+            <td><input type="number" min="1" max="5" value="5" data-dim="risk"></td>
+            <td><input type="number" min="1" max="5" value="3" data-dim="goal"></td>
+            <td class="total">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="weights" style="margin-top:14px;margin-bottom:0;">初始分数只是示例，请按你的真实情况修改。</p>
+  </section>
+
+  <section class="card">
+    <h2>每周复盘 <span class="saved" id="savedTip">已保存</span></h2>
+    <p class="sub">每周日晚上填一次，自动保存在本地。</p>
+    <div class="review-grid">
+      <div class="review-item">
+        <label>本周完成</label>
+        <textarea data-key="done" placeholder="例：数分推进到级数，四级真题 2 套"></textarea>
+      </div>
+      <div class="review-item">
+        <label>本周没完成及原因</label>
+        <textarea data-key="miss" placeholder="例：编程没动，因为刷手机"></textarea>
+      </div>
+      <div class="review-item">
+        <label>一个错误判断</label>
+        <textarea data-key="error" placeholder="例：以为三天能看完一章，实际要一周"></textarea>
+      </div>
+      <div class="review-item">
+        <label>下周最重要的三件事</label>
+        <textarea data-key="next" placeholder="1. 2. 3."></textarea>
+      </div>
+    </div>
+  </section>
+
+  <footer>数据仅存本地 · 这是工具，不是预言</footer>
+</div>
+
+<script>
+(function(){
+  var KEY = 'future_dashboard_v1';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ state = {}; }
+  if(!state.checks) state.checks = {};
+  if(!state.text) state.text = {};
+  if(!state.matrix) state.matrix = {};
+
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+
+  /* ---------- checklists ---------- */
+  var checkboxes = Array.prototype.slice.call(document.querySelectorAll('input[type=checkbox][data-id]'));
+  checkboxes.forEach(function(cb){
+    var id = cb.getAttribute('data-id');
+    if(state.checks[id]) cb.checked = true;
+    cb.addEventListener('change', function(){
+      state.checks[id] = cb.checked;
+      persist();
+      updateProgress();
+    });
+  });
+
+  var ring = document.getElementById('ringBar');
+  var CIRC = 2 * Math.PI * 52;
+
+  function updateProgress(){
+    var done = checkboxes.filter(function(c){ return c.checked; }).length;
+    var total = checkboxes.length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('doneCount').textContent = done;
+    document.getElementById('totalCount').textContent = total;
+    ring.setAttribute('stroke-dasharray', CIRC.toFixed(1));
+    ring.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
+  }
+
+  /* ---------- matrix ---------- */
+  var WEIGHTS = { interest:0.30, ability:0.25, money:0.20, risk:0.15, goal:0.10 };
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#matrixBody tr'));
+
+  function computeMatrix(){
+    var bestScore = -1, bestName = '—';
+    rows.forEach(function(row){
+      var opt = row.getAttribute('data-opt');
+      var sum = 0;
+      Object.keys(WEIGHTS).forEach(function(dim){
+        var input = row.querySelector('input[data-dim="' + dim + '"]');
+        var v = 3;
+        if(input){
+          v = parseFloat(input.value);
+          if(isNaN(v)) v = 0;
+          if(v < 0) v = 0;
+          if(v > 5) v = 5;
+        }
+        sum += v * WEIGHTS[dim];
+      });
+      var score = Math.round(sum / 5 * 100);
+      row.querySelector('.total').textContent = score;
+      if(score > bestScore){ bestScore = score; bestName = opt; }
+    });
+    rows.forEach(function(row){
+      var score = parseInt(row.querySelector('.total').textContent, 10);
+      row.classList.toggle('best-row', score === bestScore && bestScore > 0);
+    });
+    var bestEl = document.getElementById('bestName');
+    bestEl.textContent = bestName;
+    persistMatrix();
+  }
+
+  function persistMatrix(){
+    rows.forEach(function(row){
+      var opt = row.getAttribute('data-opt');
+      state.matrix[opt] = state.matrix[opt] || {};
+      Object.keys(WEIGHTS).forEach(function(dim){
+        var input = row.querySelector('input[data-dim="' + dim + '"]');
+        if(input) state.matrix[opt][dim] = input.value;
+      });
+    });
+    persist();
+  }
+
+  rows.forEach(function(row){
+    var opt = row.getAttribute('data-opt');
+    Object.keys(WEIGHTS).forEach(function(dim){
+      var input = row.querySelector('input[data-dim="' + dim + '"]');
+      if(!input) return;
+      if(state.matrix[opt] && state.matrix[opt][dim] !== undefined){
+        input.value = state.matrix[opt][dim];
+      }
+      input.addEventListener('input', computeMatrix);
+      input.addEventListener('change', computeMatrix);
+    });
+  });
+
+  /* ---------- review text ---------- */
+  var tip = document.getElementById('savedTip');
+  var tipTimer = null;
+  document.querySelectorAll('textarea[data-key]').forEach(function(ta){
+    var key = ta.getAttribute('data-key');
+    if(state.text[key] !== undefined) ta.value = state.text[key];
+    ta.addEventListener('input', function(){
+      state.text[key] = ta.value;
+      persist();
+      if(tip){
+        tip.classList.add('show');
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(function(){ tip.classList.remove('show'); }, 1200);
+      }
+    });
+  });
+
+  /* ---------- init ---------- */
+  updateProgress();
+  computeMatrix();
+})();
+</script>
+</body>
+</html>
