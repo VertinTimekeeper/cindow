@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPA 与成绩追踪器</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--success:#1dc981;
+    --radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:920px;margin:0 auto;padding:32px 20px 80px;}
+  header.hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px;}
+  h1{font-size:24px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sub{color:var(--text-muted);font-size:13px;margin:0;}
+  .btn{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:var(--font);font-size:13px;padding:8px 14px;border-radius:var(--radius);cursor:pointer;}
+  .btn:hover{border-color:var(--brand);color:var(--brand);}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .btn.primary:hover{background:#3c2eca;color:#fff;}
+  .btn.ghost{color:var(--text-muted);}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:16px 18px;}
+  .stat b{display:block;font-size:24px;font-weight:600;line-height:1.2;}
+  .stat span{font-size:12px;color:var(--text-muted);}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:8px 0 0;margin-bottom:18px;overflow:hidden;}
+  .card-head{display:flex;justify-content:space-between;align-items:center;padding:4px 20px 12px;}
+  .card-head h2{font-size:15px;font-weight:600;margin:0;}
+  table{width:100%;border-collapse:collapse;}
+  th,td{padding:9px 10px;text-align:left;font-size:13px;border-top:1px solid var(--border);}
+  th{font-weight:500;color:var(--text-muted);font-size:12px;border-top:none;}
+  th:first-child,td:first-child{padding-left:20px;}
+  th:last-child,td:last-child{padding-right:20px;text-align:right;}
+  td input,td select{
+    width:100%;padding:6px 8px;border:1px solid transparent;border-radius:6px;
+    font-family:var(--font);font-size:13px;color:var(--text);background:transparent;
+  }
+  td input:hover,td select:hover{border-color:var(--border);background:var(--surface-muted);}
+  td input:focus,td select:focus{outline:none;border-color:var(--brand);background:#fff;}
+  td.num input{text-align:right;}
+  .del{border:none;background:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:0 4px;}
+  .del:hover{color:#e8463a;}
+  .empty{color:var(--text-muted);font-size:13px;padding:20px;text-align:center;border-top:1px solid var(--border);}
+  .actions{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--border);flex-wrap:wrap;}
+  .hint{font-size:12px;color:var(--text-muted);margin:6px 20px 16px;}
+  .sem-table{margin:0;}
+  .sem-table td:last-child,.sem-table th:last-child{text-align:right;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:28px;}
+  @media (max-width:640px){
+    .stats{grid-template-columns:1fr 1fr;}
+    .wrap{padding:20px 12px 60px;}
+    th,td{padding:8px 6px;}
+    th:first-child,td:first-child{padding-left:12px;}
+  }
+  @media print{body{background:#fff;}.btn,.actions{display:none;}.card,.stat{box-shadow:none;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>GPA 与成绩追踪器</h1>
+      <p class="sub">录入课程、学分、成绩，自动算加权平均与 4.0 制 GPA。数据存本地。</p>
+    </div>
+    <button class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><b id="avg">—</b><span>加权平均分</span></div>
+    <div class="stat"><b id="gpa">—</b><span>GPA（4.0 制）</span></div>
+    <div class="stat"><b id="credits">0</b><span>总学分</span></div>
+    <div class="stat"><b id="count">0</b><span>课程数</span></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>课程成绩</h2><span id="saveTip" style="font-size:11px;color:var(--success);"></span></div>
+    <table>
+      <thead>
+        <tr><th style="width:36%">课程名</th><th style="width:20%">学期</th><th style="width:16%">学分</th><th style="width:18%">成绩</th><th style="width:10%"></th></tr>
+      </thead>
+      <tbody id="courseBody"></tbody>
+    </table>
+    <div class="actions">
+      <button class="btn primary" id="addBtn">+ 添加课程</button>
+      <button class="btn ghost" id="sampleBtn">载入示例</button>
+      <button class="btn ghost" id="clearBtn">清空</button>
+    </div>
+    <p class="hint">GPA 换算采用常见区间（90+=4.0，85–89=3.7，82–84=3.3…），各校算法不同，以本校教务为准。</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>按学期汇总</h2></div>
+    <table class="sem-table">
+      <thead><tr><th>学期</th><th>学分</th><th>加权均分</th><th>GPA</th></tr></thead>
+      <tbody id="semBody"></tbody>
+    </table>
+  </section>
+
+  <footer>数据仅存本地浏览器 · 换设备请重新录入</footer>
+</div>
+
+<script>
+(function(){
+  var KEY = 'gpa_tracker_v1';
+  var TERMS = ['大一上','大一下','大二上','大二下','大三上','大三下','大四上','大四下'];
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ state = {}; }
+  if(!state.courses) state.courses = [];
+
+  var bodyEl = document.getElementById('courseBody');
+  var semBodyEl = document.getElementById('semBody');
+  var tipEl = document.getElementById('saveTip');
+  var tipTimer = null;
+
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+    if(tipEl){
+      tipEl.textContent = '已保存';
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(function(){ tipEl.textContent = ''; }, 1200);
+    }
+  }
+
+  function gpa4(score){
+    if(score >= 90) return 4.0;
+    if(score >= 85) return 3.7;
+    if(score >= 82) return 3.3;
+    if(score >= 78) return 3.0;
+    if(score >= 75) return 2.7;
+    if(score >= 72) return 2.3;
+    if(score >= 68) return 2.0;
+    if(score >= 64) return 1.5;
+    if(score >= 60) return 1.0;
+    return 0;
+  }
+
+  function valid(){
+    return state.courses.filter(function(c){
+      var cr = parseFloat(c.credit);
+      var sc = parseFloat(c.score);
+      return !isNaN(cr) && cr > 0 && !isNaN(sc) && sc >= 0 && sc <= 100;
+    });
+  }
+
+  function aggregate(list){
+    var cr = 0, pts = 0, gp = 0;
+    list.forEach(function(c){
+      var credit = parseFloat(c.credit);
+      var score = parseFloat(c.score);
+      cr += credit;
+      pts += score * credit;
+      gp += gpa4(score) * credit;
+    });
+    return {
+      credits: cr,
+      avg: cr ? pts / cr : NaN,
+      gpa: cr ? gp / cr : NaN
+    };
+  }
+
+  function render(){
+    bodyEl.innerHTML = '';
+    if(!state.courses.length){
+      bodyEl.innerHTML = '<tr><td class="empty" colspan="5">还没有课程，点下方“添加课程”开始。</td></tr>';
+    } else {
+      state.courses.forEach(function(c, i){
+        var tr = document.createElement('tr');
+        var opts = TERMS.map(function(t){
+          return '<option value="' + t + '"' + (c.term === t ? ' selected' : '') + '>' + t + '</option>';
+        }).join('');
+        tr.innerHTML =
+          '<td><input type="text" value="' + escapeAttr(c.name || '') + '" placeholder="课程名"></td>' +
+          '<td><select>' + opts + '</select></td>' +
+          '<td class="num"><input type="number" min="0" step="0.5" value="' + (c.credit !== undefined ? c.credit : '') + '" placeholder="学分"></td>' +
+          '<td class="num"><input type="number" min="0" max="100" value="' + (c.score !== undefined ? c.score : '') + '" placeholder="成绩"></td>' +
+          '<td><button class="del" type="button" title="删除">×</button></td>';
+        var ins = tr.querySelectorAll('input');
+        var sel = tr.querySelector('select');
+        ins[0].addEventListener('input', function(){ c.name = ins[0].value; persist(); });
+        sel.addEventListener('change', function(){ c.term = sel.value; persist(); renderSem(); });
+        ins[1].addEventListener('input', function(){ c.credit = ins[1].value; persist(); recompute(); renderSem(); });
+        ins[2].addEventListener('input', function(){ c.score = ins[2].value; persist(); recompute(); renderSem(); });
+        tr.querySelector('.del').addEventListener('click', function(){
+          state.courses.splice(i, 1);
+          persist();
+          render();
+        });
+        bodyEl.appendChild(tr);
+      });
+    }
+    recompute();
+    renderSem();
+  }
+
+  function escapeAttr(s){
+    return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function recompute(){
+    var v = valid();
+    var a = aggregate(v);
+    document.getElementById('avg').textContent = isNaN(a.avg) ? '—' : a.avg.toFixed(2);
+    document.getElementById('gpa').textContent = isNaN(a.gpa) ? '—' : a.gpa.toFixed(2);
+    document.getElementById('credits').textContent = a.credits.toFixed(1).replace(/\.0$/, '');
+    document.getElementById('count').textContent = v.length;
+  }
+
+  function renderSem(){
+    var v = valid();
+    var html = '';
+    TERMS.forEach(function(term){
+      var list = v.filter(function(c){ return c.term === term; });
+      if(!list.length) return;
+      var a = aggregate(list);
+      html += '<tr><td>' + term + '</td><td>' + a.credits.toFixed(1).replace(/\.0$/, '') +
+        '</td><td>' + a.avg.toFixed(2) + '</td><td>' + a.gpa.toFixed(2) + '</td></tr>';
+    });
+    semBodyEl.innerHTML = html || '<tr><td class="empty" colspan="4">暂无有效成绩。</td></tr>';
+  }
+
+  document.getElementById('addBtn').addEventListener('click', function(){
+    state.courses.push({name:'', term:'大一上', credit:'', score:''});
+    persist();
+    render();
+  });
+
+  document.getElementById('sampleBtn').addEventListener('click', function(){
+    state.courses = [
+      {name:'数学分析', term:'大一上', credit:'5', score:'88'},
+      {name:'高等代数', term:'大一上', credit:'5', score:'85'},
+      {name:'大学英语', term:'大一上', credit:'3', score:'82'},
+      {name:'程序设计', term:'大一上', credit:'3', score:'90'}
+    ];
+    persist();
+    render();
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function(){
+    if(!confirm('确定清空所有课程成绩吗？')) return;
+    state.courses = [];
+    persist();
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
