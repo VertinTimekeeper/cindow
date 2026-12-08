@@ -23,13 +23,8 @@
   }
   *{box-sizing:border-box;}
   body{
-    margin:0;
-    background:var(--bg);
-    color:var(--text);
-    font-family:var(--font);
-    font-size:14px;
-    line-height:1.65;
-    -webkit-font-smoothing:antialiased;
+    margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+    font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;
   }
   .wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px;}
   header.hero{
@@ -84,7 +79,11 @@
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
   }
   label.check input:checked + .txt{color:var(--text-muted);text-decoration:line-through;}
-  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .filter-group{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;}
+  .filter-label{
+    flex:none;width:38px;font-size:12px;color:var(--text-muted);padding-top:7px;
+  }
+  .filters{display:flex;flex-wrap:wrap;gap:8px;}
   .chip{
     border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
     font-family:var(--font);font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;
@@ -92,7 +91,13 @@
   }
   .chip:hover{border-color:var(--brand);color:var(--brand);}
   .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;}
-  .task-list{max-height:640px;overflow-y:auto;padding-right:4px;}
+  .search-row{margin:6px 0 16px;}
+  .search-row input{
+    width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius);
+    font-family:var(--font);font-size:13px;background:var(--surface-muted);color:var(--text);
+  }
+  .search-row input:focus{outline:none;border-color:var(--brand);background:#fff;}
+  .task-list{max-height:680px;overflow-y:auto;padding-right:4px;}
   .task{justify-content:space-between;}
   .task .txt{flex:1;}
   .tag{
@@ -100,6 +105,7 @@
     border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:middle;white-space:nowrap;
   }
   .bank-bar{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:10px;}
+  .empty{color:var(--text-muted);font-size:13px;padding:20px 0;text-align:center;}
   .matrix-scroll{overflow-x:auto;}
   table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
   table.matrix th,table.matrix td{
@@ -131,10 +137,11 @@
     .stat-grid{grid-template-columns:1fr;}
     .review-grid{grid-template-columns:1fr;}
     .hero h1{font-size:20px;}
+    .filter-label{display:none;}
   }
   @media print{
     body{background:#fff;}
-    .btn,.filters{display:none;}
+    .btn,.filters,.search-row{display:none;}
     .card{box-shadow:none;break-inside:avoid;}
     .task-list{max-height:none;overflow:visible;}
   }
@@ -217,8 +224,20 @@
 
   <section class="card" id="taskBank">
     <h2>任务总库</h2>
-    <p class="sub">按类别筛选，逐项勾选。共 <span id="bankTotal">0</span> 项任务，覆盖学业、考研、竞赛、出国、就业、投资、医保与生活。</p>
-    <div class="filters" id="filters"></div>
+    <p class="sub">共 <span id="bankTotal">0</span> 项任务，可按类别、阶段筛选，支持关键词搜索。</p>
+
+    <div class="filter-group">
+      <span class="filter-label">类别</span>
+      <div class="filters" id="catFilters"></div>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">阶段</span>
+      <div class="filters" id="phaseFilters"></div>
+    </div>
+    <div class="search-row">
+      <input id="searchInput" type="search" placeholder="搜索任务关键词，例如：真题、实习、定投">
+    </div>
+
     <div class="bank-bar">
       <span id="bankScope">全部</span>
       <span id="bankProgress">已勾选 0 / 0</span>
@@ -334,6 +353,30 @@
     {id:'s10', cat:'学业', phase:'长期', text:'每学期读完一本数学课外书'},
     {id:'s11', cat:'学业', phase:'长期', text:'每周日进行一次学习复盘'},
     {id:'s12', cat:'学业', phase:'大二', text:'确认自己是否具备保研可能，绩点进前 5%'},
+    {id:'s13', cat:'学业', phase:'大一', text:'建立课程笔记系统，统一归档'},
+    {id:'s14', cat:'学业', phase:'长期', text:'每章额外做 10 道证明题'},
+    {id:'s15', cat:'学业', phase:'大一', text:'学会用间隔复习法管理记忆'},
+    {id:'s16', cat:'学业', phase:'长期', text:'每学期至少听一场学术讲座'},
+    {id:'s17', cat:'学业', phase:'大二', text:'掌握 MATLAB 或 Python 数学绘图'},
+    {id:'s18', cat:'学业', phase:'长期', text:'每学期末整理一份错题精华'},
+    {id:'s19', cat:'学业', phase:'大二', text:'建立个人知识库（Obsidian 或 Notion）'},
+    {id:'s20', cat:'学业', phase:'大四', text:'完成毕业论文或毕业设计选题'},
+
+    /* 英语 */
+    {id:'e1', cat:'英语', phase:'大一', text:'四级核心词汇过一遍'},
+    {id:'e2', cat:'英语', phase:'大一', text:'四级真题精读 5 套'},
+    {id:'e3', cat:'英语', phase:'大二', text:'六级词汇过一遍'},
+    {id:'e4', cat:'英语', phase:'大二', text:'六级真题精读 5 套'},
+    {id:'e5', cat:'英语', phase:'长期', text:'每天精听 20 分钟并跟读'},
+    {id:'e6', cat:'英语', phase:'长期', text:'每周精读一篇外刊'},
+    {id:'e7', cat:'英语', phase:'长期', text:'建立生词本并每周复习'},
+    {id:'e8', cat:'英语', phase:'大二', text:'练习口语跟读，录音对比'},
+    {id:'e9', cat:'英语', phase:'大三', text:'学会写规范的英文邮件'},
+    {id:'e10', cat:'英语', phase:'大二', text:'读完一本英文原版书'},
+    {id:'e11', cat:'英语', phase:'大二', text:'出国方向准备托福/雅思词汇'},
+    {id:'e12', cat:'英语', phase:'大三', text:'学习学术英语写作'},
+    {id:'e13', cat:'英语', phase:'长期', text:'每月参加一次英语角或口语练习'},
+    {id:'e14', cat:'英语', phase:'长期', text:'每周写一篇英文日记'},
 
     /* 考研 */
     {id:'k1', cat:'考研', phase:'大二', text:'大二下确定 3 所目标院校（冲/稳/保）'},
@@ -352,6 +395,28 @@
     {id:'k14', cat:'考研', phase:'大四', text:'准备复试专业课概念问答'},
     {id:'k15', cat:'考研', phase:'大四', text:'考研初试报名与现场确认'},
     {id:'k16', cat:'考研', phase:'大二', text:'判断是否要跨考（统计/金融/计算机）'},
+    {id:'k17', cat:'考研', phase:'大三', text:'收集目标院校导师与研究方向信息'},
+    {id:'k18', cat:'考研', phase:'大三', text:'建立考研倒计时日历'},
+    {id:'k19', cat:'考研', phase:'大三', text:'加入或组建考研自习小组'},
+    {id:'k20', cat:'考研', phase:'大三', text:'每周写一篇专业课总结'},
+    {id:'k21', cat:'考研', phase:'大四', text:'完成 3 套完整真题模拟'},
+    {id:'k22', cat:'考研', phase:'大四', text:'准备调剂信息与备选院校'},
+
+    /* 科研 */
+    {id:'r1', cat:'科研', phase:'大二', text:'大二主动联系老师进实验室'},
+    {id:'r2', cat:'科研', phase:'大二', text:'完整读完一篇英文论文'},
+    {id:'r3', cat:'科研', phase:'大二', text:'学习文献管理工具（Zotero）'},
+    {id:'r4', cat:'科研', phase:'大三', text:'参与一个课题组或大创项目'},
+    {id:'r5', cat:'科研', phase:'大三', text:'完成一次组会汇报'},
+    {id:'r6', cat:'科研', phase:'大三', text:'学习科研绘图与数据可视化'},
+    {id:'r7', cat:'科研', phase:'大三', text:'写一份文献综述'},
+    {id:'r8', cat:'科研', phase:'大四', text:'争取论文署名或会议投稿'},
+    {id:'r9', cat:'科研', phase:'大三', text:'了解本领域主要学术会议'},
+    {id:'r10', cat:'科研', phase:'大二', text:'确定一位长期联系的导师'},
+    {id:'r11', cat:'科研', phase:'大三', text:'学习用 LaTeX 写论文'},
+    {id:'r12', cat:'科研', phase:'大二', text:'申请大学生创新创业项目'},
+    {id:'r13', cat:'科研', phase:'大三', text:'独立完成一次实验或计算'},
+    {id:'r14', cat:'科研', phase:'长期', text:'建立科研笔记与实验记录'},
 
     /* 竞赛 */
     {id:'c1', cat:'竞赛', phase:'大一', text:'了解全国大学生数学竞赛（CMC）规则'},
@@ -366,6 +431,12 @@
     {id:'c10', cat:'竞赛', phase:'大二', text:'掌握 LaTeX 论文排版'},
     {id:'c11', cat:'竞赛', phase:'长期', text:'每月做一次 3 天建模模拟'},
     {id:'c12', cat:'竞赛', phase:'大三', text:'参加统计建模大赛或蓝桥杯（可选）'},
+    {id:'c13', cat:'竞赛', phase:'大二', text:'读《数学模型》教材并做笔记'},
+    {id:'c14', cat:'竞赛', phase:'大二', text:'参加校内数学竞赛练手'},
+    {id:'c15', cat:'竞赛', phase:'长期', text:'建立竞赛作品集与获奖记录'},
+    {id:'c16', cat:'竞赛', phase:'大三', text:'学会用英文写数模摘要'},
+    {id:'c17', cat:'竞赛', phase:'大二', text:'参加一次线上建模训练营'},
+    {id:'c18', cat:'竞赛', phase:'大三', text:'总结一套自己的建模模板'},
 
     /* 出国 */
     {id:'g1', cat:'出国', phase:'大二', text:'确定出国预算与目标地区'},
@@ -380,6 +451,14 @@
     {id:'g10', cat:'出国', phase:'大四', text:'准备资金证明与存款冻结'},
     {id:'g11', cat:'出国', phase:'大四', text:'办理签证与体检'},
     {id:'g12', cat:'出国', phase:'大二', text:'评估奖学金项目与费用性价比'},
+    {id:'g13', cat:'出国', phase:'大三', text:'了解目标国家签证与工作签证政策'},
+    {id:'g14', cat:'出国', phase:'大二', text:'申请学校交换项目或暑期学校'},
+    {id:'g15', cat:'出国', phase:'大三', text:'尝试联系海外教授进行套磁'},
+    {id:'g16', cat:'出国', phase:'大四', text:'准备英文成绩单与在读证明'},
+    {id:'g17', cat:'出国', phase:'大三', text:'准备推荐信素材清单'},
+    {id:'g18', cat:'出国', phase:'大三', text:'了解目标项目就业率与去向'},
+    {id:'g19', cat:'出国', phase:'大三', text:'参加一次留学宣讲会'},
+    {id:'g20', cat:'出国', phase:'大四', text:'准备部分项目的英文面试'},
 
     /* 就业 */
     {id:'j1', cat:'就业', phase:'大一', text:'Python 基础语法与文件操作'},
@@ -396,6 +475,14 @@
     {id:'j12', cat:'就业', phase:'大四', text:'准备 STAR 行为面试案例'},
     {id:'j13', cat:'就业', phase:'大四', text:'准备项目讲解（问题—方案—取舍—结果）'},
     {id:'j14', cat:'就业', phase:'大四', text:'准备求职简历一页纸'},
+    {id:'j15', cat:'就业', phase:'大二', text:'学习 Linux 基础命令'},
+    {id:'j16', cat:'就业', phase:'大二', text:'学习 Git 分支与协作流程'},
+    {id:'j17', cat:'就业', phase:'大三', text:'做端到端项目（爬虫+分析+可视化）'},
+    {id:'j18', cat:'就业', phase:'长期', text:'坚持写技术博客或笔记'},
+    {id:'j19', cat:'就业', phase:'大三', text:'参加一次黑客松或编程比赛'},
+    {id:'j20', cat:'就业', phase:'大四', text:'准备八股（操作系统/网络/数据库）'},
+    {id:'j21', cat:'就业', phase:'大四', text:'进行 3 次模拟面试'},
+    {id:'j22', cat:'就业', phase:'长期', text:'维护 GitHub 作品集'},
 
     /* 投资 */
     {id:'t1', cat:'投资', phase:'长期', text:'建立 3–6 个月生活费的应急金'},
@@ -410,6 +497,12 @@
     {id:'t10', cat:'投资', phase:'长期', text:'每年做一次投资复盘'},
     {id:'t11', cat:'投资', phase:'大二', text:'了解汇率与 QDII 溢价风险'},
     {id:'t12', cat:'投资', phase:'长期', text:'确认投资只用闲钱，不影响学业'},
+    {id:'t13', cat:'投资', phase:'大二', text:'学习资产配置基础'},
+    {id:'t14', cat:'投资', phase:'大二', text:'了解指数估值指标（PE/PB）'},
+    {id:'t15', cat:'投资', phase:'长期', text:'建立投资记账表'},
+    {id:'t16', cat:'投资', phase:'大三', text:'读完《聪明的投资者》'},
+    {id:'t17', cat:'投资', phase:'大二', text:'了解基金费率结构'},
+    {id:'t18', cat:'投资', phase:'长期', text:'设定并遵守长期投资纪律'},
 
     /* 医保 */
     {id:'y1', cat:'医保', phase:'大一', text:'入学参加大学生医保（城乡居民医保）'},
@@ -422,6 +515,10 @@
     {id:'y8', cat:'医保', phase:'长期', text:'每年检查一次保单与保障范围'},
     {id:'y9', cat:'医保', phase:'大一', text:'了解本校医保报销比例与流程'},
     {id:'y10', cat:'医保', phase:'长期', text:'区分医保与商业险，不本末倒置'},
+    {id:'y11', cat:'医保', phase:'大二', text:'了解门诊报销规则'},
+    {id:'y12', cat:'医保', phase:'大二', text:'了解大病保险与补充医疗'},
+    {id:'y13', cat:'医保', phase:'长期', text:'建立家庭保障清单'},
+    {id:'y14', cat:'医保', phase:'长期', text:'每年做一次体检'},
 
     /* 生活 */
     {id:'l1', cat:'生活', phase:'长期', text:'保证每天 7 小时以上睡眠'},
@@ -435,47 +532,93 @@
     {id:'l9', cat:'生活', phase:'长期', text:'每半年校准一次预测准确率'},
     {id:'l10', cat:'生活', phase:'大二', text:'和家里沟通四选一的预算与风险'},
     {id:'l11', cat:'生活', phase:'长期', text:'每月统计一次时间去向'},
-    {id:'l12', cat:'生活', phase:'长期', text:'每年做一次体检'}
+    {id:'l12', cat:'生活', phase:'长期', text:'每年做一次体检'},
+    {id:'l13', cat:'生活', phase:'长期', text:'每周与家人通话一次'},
+    {id:'l14', cat:'生活', phase:'长期', text:'培养一项长期运动习惯'},
+    {id:'l15', cat:'生活', phase:'大一', text:'学习番茄钟等时间管理方法'},
+    {id:'l16', cat:'生活', phase:'长期', text:'每季度安排一次短途旅行'},
+    {id:'l17', cat:'生活', phase:'长期', text:'维护 3 个深度朋友关系'},
+    {id:'l18', cat:'生活', phase:'长期', text:'每年读 12 本非专业书'},
+    {id:'l19', cat:'生活', phase:'大二', text:'学习一项表达技能（演讲或写作）'},
+    {id:'l20', cat:'生活', phase:'长期', text:'每年更新一次简历'},
+
+    /* 长期规划 */
+    {id:'p1', cat:'长期规划', phase:'大二', text:'做一次完整的人生十年情景推演'},
+    {id:'p2', cat:'长期规划', phase:'大三', text:'明确一条主线，保留一条退路'},
+    {id:'p3', cat:'长期规划', phase:'大四', text:'毕业去向三选一并执行'},
+    {id:'p4', cat:'长期规划', phase:'长期', text:'每年复盘一次十年目标'},
+    {id:'p5', cat:'长期规划', phase:'大三', text:'了解目标城市的落户与生活成本'},
+    {id:'p6', cat:'长期规划', phase:'大四', text:'建立毕业后第一年的预算表'}
   ];
 
-  var CATS = ['全部','学业','考研','竞赛','出国','就业','投资','医保','生活'];
+  var CATS = ['全部','学业','英语','考研','科研','竞赛','出国','就业','投资','医保','生活','长期规划'];
+  var PHASES = ['全部','大一','大二','大三','大四','长期'];
   var currentCat = '全部';
-  var filtersEl = document.getElementById('filters');
+  var currentPhase = '全部';
+  var keyword = '';
+
+  var catFiltersEl = document.getElementById('catFilters');
+  var phaseFiltersEl = document.getElementById('phaseFilters');
   var listEl = document.getElementById('taskList');
   var bankProgressEl = document.getElementById('bankProgress');
   var bankScopeEl = document.getElementById('bankScope');
+  var searchEl = document.getElementById('searchInput');
 
   document.getElementById('bankTotal').textContent = TASKS.length;
 
-  function renderFilters(){
-    filtersEl.innerHTML = '';
-    CATS.forEach(function(cat){
+  function buildChips(container, items, current, onPick){
+    container.innerHTML = '';
+    items.forEach(function(item){
       var b = document.createElement('button');
-      b.className = 'chip' + (cat === currentCat ? ' active' : '');
+      b.className = 'chip' + (item === current ? ' active' : '');
       b.type = 'button';
-      b.textContent = cat;
-      b.addEventListener('click', function(){
-        currentCat = cat;
-        renderFilters();
-        renderTasks();
-      });
-      filtersEl.appendChild(b);
+      b.textContent = item;
+      b.addEventListener('click', function(){ onPick(item); });
+      container.appendChild(b);
+    });
+  }
+
+  function renderFilters(){
+    buildChips(catFiltersEl, CATS, currentCat, function(v){
+      currentCat = v; renderFilters(); renderTasks();
+    });
+    buildChips(phaseFiltersEl, PHASES, currentPhase, function(v){
+      currentPhase = v; renderFilters(); renderTasks();
+    });
+  }
+
+  function currentVisible(){
+    return TASKS.filter(function(t){
+      var okCat = currentCat === '全部' || t.cat === currentCat;
+      var okPhase = currentPhase === '全部' || t.phase === currentPhase;
+      var okKw = !keyword || t.text.indexOf(keyword) !== -1;
+      return okCat && okPhase && okKw;
     });
   }
 
   function renderTasks(){
-    var visible = TASKS.filter(function(t){
-      return currentCat === '全部' || t.cat === currentCat;
-    });
-    bankScopeEl.textContent = currentCat === '全部' ? '全部任务' : currentCat;
+    var visible = currentVisible();
+    var scope = [];
+    if(currentCat !== '全部') scope.push(currentCat);
+    if(currentPhase !== '全部') scope.push(currentPhase);
+    if(keyword) scope.push('“' + keyword + '”');
+    bankScopeEl.textContent = scope.length ? scope.join(' · ') : '全部任务';
+
     listEl.innerHTML = '';
-    visible.forEach(function(t){
-      var label = document.createElement('label');
-      label.className = 'check task';
-      label.innerHTML = '<input type="checkbox" data-id="' + t.id + '">' +
-        '<span class="txt">' + t.text + '<span class="tag">' + t.phase + '</span></span>';
-      listEl.appendChild(label);
-    });
+    if(!visible.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '没有匹配的任务，换个筛选条件试试。';
+      listEl.appendChild(empty);
+    } else {
+      visible.forEach(function(t){
+        var label = document.createElement('label');
+        label.className = 'check task';
+        label.innerHTML = '<input type="checkbox" data-id="' + t.id + '">' +
+          '<span class="txt">' + t.text + '<span class="tag">' + t.cat + ' · ' + t.phase + '</span></span>';
+        listEl.appendChild(label);
+      });
+    }
     bindChecks();
     updateBankProgress();
     updateProgress();
@@ -497,9 +640,7 @@
   }
 
   function updateBankProgress(){
-    var visible = TASKS.filter(function(t){
-      return currentCat === '全部' || t.cat === currentCat;
-    });
+    var visible = currentVisible();
     var done = visible.filter(function(t){ return !!state.checks[t.id]; }).length;
     bankProgressEl.textContent = '已勾选 ' + done + ' / ' + visible.length;
   }
@@ -603,6 +744,16 @@
         tipTimer = setTimeout(function(){ tip.classList.remove('show'); }, 1200);
       }
     });
+  });
+
+  /* ================= 搜索 ================= */
+  var searchTimer = null;
+  searchEl.addEventListener('input', function(){
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function(){
+      keyword = searchEl.value.trim();
+      renderTasks();
+    }, 120);
   });
 
   /* ================= 初始化 ================= */
