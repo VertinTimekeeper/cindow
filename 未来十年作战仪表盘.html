@@ -108,6 +108,21 @@
   .focus-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--text-muted);}
   #focusList .check{border-bottom:1px solid var(--border);}
   #focusList .check:last-child{border-bottom:none;}
+  .task-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);}
+  .task-row .check{flex:1;border-bottom:none;}
+  .due-input{
+    flex:none;border:1px solid var(--border);border-radius:6px;padding:3px 6px;
+    font-family:var(--font);font-size:11px;color:var(--text-muted);background:var(--surface);width:118px;
+  }
+  .due-input:focus{outline:none;border-color:var(--brand);color:var(--text);}
+  .month-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--text-muted);}
+  .month-bar input{
+    border:1px solid var(--border);border-radius:6px;padding:4px 8px;
+    font-family:var(--font);font-size:12px;color:var(--text);background:var(--surface);
+  }
+  .month-group-title{font-size:12px;font-weight:500;color:var(--text-muted);margin:10px 0 4px;}
+  #monthList .check{border-bottom:1px solid var(--border);}
+  #monthList .check:last-child{border-bottom:none;}
   .empty{color:var(--text-muted);font-size:13px;padding:20px 0;text-align:center;}
   .matrix-scroll{overflow-x:auto;}
   table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
@@ -190,6 +205,17 @@
       <div class="filters" id="focusStages"></div>
     </div>
     <div id="focusList"></div>
+  </section>
+
+  <section class="card">
+    <h2>本月待办</h2>
+    <p class="sub">在任务总库里给任务设置目标月份，这里自动汇总本月与逾期的未完成任务。今天：<span id="todayLabel"></span></p>
+    <div class="month-bar">
+      <label>查看月份</label>
+      <input type="month" id="monthPicker">
+      <span id="monthStat"></span>
+    </div>
+    <div id="monthList"></div>
   </section>
 
   <section class="card">
@@ -350,6 +376,7 @@
   if(!state.checks) state.checks = {};
   if(!state.text) state.text = {};
   if(!state.matrix) state.matrix = {};
+  if(!state.due) state.due = {};
 
   function persist(){
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
@@ -778,6 +805,10 @@
   var bankProgressEl = document.getElementById('bankProgress');
   var bankScopeEl = document.getElementById('bankScope');
   var searchEl = document.getElementById('searchInput');
+  var todayLabel = document.getElementById('todayLabel');
+  var monthPicker = document.getElementById('monthPicker');
+  var monthStat = document.getElementById('monthStat');
+  var monthListEl = document.getElementById('monthList');
 
   document.getElementById('bankTotal').textContent = TASKS.length;
 
@@ -832,16 +863,38 @@
       listEl.appendChild(empty);
     } else {
       visible.forEach(function(t){
-        var label = document.createElement('label');
-        label.className = 'check task';
-        label.innerHTML = '<input type="checkbox" data-id="' + t.id + '">' +
-          '<span class="txt">' + t.text + '<span class="tag">' + t.cat + ' · ' + t.phase + ' · ' + priOf(t) + '</span></span>';
-        listEl.appendChild(label);
+        var row = document.createElement('div');
+        row.className = 'task-row';
+        row.innerHTML =
+          '<label class="check task">' +
+            '<input type="checkbox" data-id="' + t.id + '">' +
+            '<span class="txt">' + t.text +
+              '<span class="tag">' + t.cat + ' · ' + t.phase + ' · ' + priOf(t) + '</span>' +
+            '</span>' +
+          '</label>' +
+          '<input type="month" class="due-input" data-due="' + t.id + '" title="设置目标月份" aria-label="目标月份">';
+        listEl.appendChild(row);
       });
     }
     bindChecks();
+    bindDueInputs();
     updateBankProgress();
     updateProgress();
+  }
+
+  function bindDueInputs(){
+    listEl.querySelectorAll('input[data-due]').forEach(function(inp){
+      if(inp.dataset.bound) return;
+      inp.dataset.bound = '1';
+      var id = inp.getAttribute('data-due');
+      if(state.due[id]) inp.value = state.due[id];
+      inp.addEventListener('change', function(){
+        if(inp.value) state.due[id] = inp.value;
+        else delete state.due[id];
+        persist();
+        renderMonth();
+      });
+    });
   }
 
   function bindChecks(){
@@ -856,6 +909,7 @@
         updateBankProgress();
         updateProgress();
         renderFocus();
+        renderMonth();
       });
     });
   }
@@ -901,6 +955,59 @@
         persist();
         renderFocus();
         renderTasks();
+        renderMonth();
+        updateProgress();
+      });
+    });
+  }
+
+  /* ================= 本月待办 ================= */
+  function currentMonthStr(){
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m);
+  }
+
+  function monthItem(t){
+    return '<label class="check"><input type="checkbox" data-month-id="' + t.id + '">' +
+      '<span class="txt">' + t.text +
+        '<span class="tag">' + t.cat + ' · ' + (state.due[t.id] || '未排期') + '</span>' +
+      '</span></label>';
+  }
+
+  function renderMonth(){
+    var picked = (monthPicker.value || currentMonthStr());
+    var assigned = TASKS.filter(function(t){
+      return state.due[t.id] === picked && !state.checks[t.id];
+    });
+    var overdue = TASKS.filter(function(t){
+      return state.due[t.id] && state.due[t.id] < picked && !state.checks[t.id];
+    });
+    monthStat.textContent = '本月 ' + assigned.length + ' 项 · 逾期 ' + overdue.length + ' 项';
+
+    var html = '';
+    if(overdue.length){
+      html += '<div class="month-group-title">逾期未完成</div>';
+      overdue.forEach(function(t){ html += monthItem(t); });
+    }
+    if(assigned.length){
+      html += '<div class="month-group-title">' + picked + ' 待办</div>';
+      assigned.forEach(function(t){ html += monthItem(t); });
+    }
+    if(!html){
+      html = '<div class="empty">这个月还没有排期。去下方任务总库，在任务右侧选择目标月份即可。</div>';
+    }
+    monthListEl.innerHTML = html;
+
+    monthListEl.querySelectorAll('input[data-month-id]').forEach(function(cb){
+      var id = cb.getAttribute('data-month-id');
+      if(state.checks[id]) cb.checked = true;
+      cb.addEventListener('change', function(){
+        state.checks[id] = cb.checked;
+        persist();
+        renderMonth();
+        renderTasks();
+        renderFocus();
         updateProgress();
       });
     });
@@ -1018,10 +1125,15 @@
   });
 
   /* ================= 初始化 ================= */
+  try { todayLabel.textContent = new Date().toLocaleDateString('zh-CN'); } catch(e){ todayLabel.textContent = ''; }
+  monthPicker.value = currentMonthStr();
+  monthPicker.addEventListener('change', renderMonth);
+
   renderFilters();
   renderTasks();
   renderFocusStages();
   renderFocus();
+  renderMonth();
   computeMatrix();
   updateProgress();
 })();
