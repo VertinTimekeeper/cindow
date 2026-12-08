@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大一 48 周执行表</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:900px;margin:0 auto;padding:32px 20px 80px;}
+  header.hero{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px;}
+  h1{font-size:24px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sub{color:var(--text-muted);font-size:13px;margin:0;}
+  .btn{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:var(--font);font-size:13px;padding:9px 16px;border-radius:var(--radius);cursor:pointer;}
+  .btn:hover{border-color:var(--brand);color:var(--brand);}
+  .top{display:flex;align-items:center;gap:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:20px 24px;margin-bottom:22px;flex-wrap:wrap;}
+  .ring{position:relative;width:92px;height:92px;flex:none;}
+  .ring svg{transform:rotate(-90deg);display:block;}
+  .ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .ring .val strong{font-size:20px;font-weight:600;}
+  .ring .val span{font-size:10px;color:var(--text-muted);}
+  .top-num{font-size:13px;color:var(--text-muted);}
+  .top-num b{font-size:18px;color:var(--text);}
+  .month{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 22px;margin-bottom:14px;}
+  .month h2{font-size:15px;font-weight:600;margin:0 0 12px;color:var(--brand);}
+  .week{border-top:1px solid var(--border);padding:12px 0;}
+  .week:first-of-type{border-top:none;}
+  .week-head{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;}
+  .week-no{font-size:12px;font-weight:600;color:var(--text-muted);flex:none;width:52px;}
+  .week-theme{font-size:13px;font-weight:500;}
+  label.check{display:flex;align-items:flex-start;gap:9px;padding:4px 0 4px 62px;cursor:pointer;font-size:13px;line-height:1.5;}
+  label.check input{appearance:none;width:16px;height:16px;flex:none;margin-top:2px;border:1.5px solid #c9c9cf;border-radius:4px;background:#fff;cursor:pointer;position:relative;}
+  label.check input:checked{background:var(--brand);border-color:var(--brand);}
+  label.check input:checked::after{content:"";position:absolute;left:4.5px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);}
+  label.check input:checked + .txt{color:var(--text-muted);text-decoration:line-through;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:32px;}
+  @media (max-width:560px){
+    .wrap{padding:22px 14px 60px;}
+    h1{font-size:20px;}
+    label.check{padding-left:0;}
+    .week-no{width:46px;}
+  }
+  @media print{
+    body{background:#fff;}
+    .btn,.top{display:none;}
+    .month{box-shadow:none;break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>大一 48 周执行表</h1>
+      <p class="sub">12 个月，每周主题加三项任务。勾选自动保存，周日晚对照复盘。</p>
+    </div>
+    <button class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+  </header>
+
+  <section class="top">
+    <div class="ring">
+      <svg width="92" height="92" viewBox="0 0 92 92">
+        <circle cx="46" cy="46" r="38" fill="none" stroke="#ececf0" stroke-width="8"/>
+        <circle id="ringBar" cx="46" cy="46" r="38" fill="none" stroke="#4b3fe3" stroke-width="8" stroke-linecap="round" stroke-dasharray="238.8" stroke-dashoffset="238.8"/>
+      </svg>
+      <div class="val"><strong id="pct">0%</strong><span>已完成</span></div>
+    </div>
+    <div class="top-num">已完成 <b id="done">0</b> / <span id="total">144</span> 项任务</div>
+  </section>
+
+  <div id="months"></div>
+
+  <footer>48 周 · 每周三件事，一年后你会感谢现在的自己</footer>
+</div>
+
+<script>
+(function(){
+  var WEEKS = [
+    {w:1,m:'9月',theme:'适应与定位',t:['摸清培养方案与保研比例','加入一个学习型社团','建立固定作息表']},
+    {w:2,m:'9月',theme:'数学地基启动',t:['数分：极限与连续','高代：行列式','四级核心词汇启动']},
+    {w:3,m:'9月',theme:'工具与习惯',t:['数分：连续与一致连续','高代：矩阵','装好 Python 与 Git']},
+    {w:4,m:'9月',theme:'月度收口',t:['建立三色错题本','完成四级报名','写下本月三个收获']},
+
+    {w:5,m:'10月',theme:'导数与线性方程组',t:['数分：导数与微分','高代：线性方程组','Python 基础语法']},
+    {w:6,m:'10月',theme:'中值定理',t:['数分：微分中值定理','高代：向量空间','四级听力专项']},
+    {w:7,m:'10月',theme:'积分入门',t:['数分：不定积分','高代：线性变换','写一个 Python 小脚本']},
+    {w:8,m:'10月',theme:'月度收口',t:['错题重做一次','了解 CMC 规则','本月复盘并调整配比']},
+
+    {w:9,m:'11月',theme:'定积分',t:['数分：定积分与应用','高代：特征值','四级阅读精读']},
+    {w:10,m:'11月',theme:'二次型',t:['数分：反常积分','高代：二次型','Python 文件操作']},
+    {w:11,m:'11月',theme:'竞赛试水',t:['数分：级数入门','高代：整章复习','做一套 CMC 真题']},
+    {w:12,m:'11月',theme:'月度收口',t:['期中总结','确定是否参加竞赛','本月复盘']},
+
+    {w:13,m:'12月',theme:'级数攻坚',t:['数分：正项级数','高代：期末复习','四级真题 2 套']},
+    {w:14,m:'12月',theme:'幂级数',t:['数分：幂级数','概率论预习','四级模考一次']},
+    {w:15,m:'12月',theme:'期末准备',t:['数分：傅里叶初步','高代：错题重做','完成 Python 小项目']},
+    {w:16,m:'12月',theme:'冲刺',t:['两门主课全真复习','错题二刷','本月复盘']},
+
+    {w:17,m:'1月',theme:'期末考试',t:['期末考试','英语四级考试','考后不放松，整理笔记']},
+    {w:18,m:'1月',theme:'考后复盘',t:['复盘本学期得失','制定寒假计划','整理错题精华']},
+    {w:19,m:'1月',theme:'寒假进阶',t:['数分下册预习','读一本数学课外书','每天 30 分钟英语']},
+    {w:20,m:'1月',theme:'寒假收口',t:['完成一个 Python 小工具','四级成绩复盘','本月复盘']},
+
+    {w:21,m:'2月',theme:'寒假预习',t:['高代下册预习','英语听力每日 20 分钟','了解数学建模']},
+    {w:22,m:'2月',theme:'开学准备',t:['整理下学期目标','准备竞赛组队','调整作息']},
+    {w:23,m:'2月',theme:'新学期启动',t:['数分下册：多元微分','高代下册：复习衔接','六级词汇启动']},
+    {w:24,m:'2月',theme:'月度收口',t:['确定大二方向初稿','本月复盘','整理知识结构图']},
+
+    {w:25,m:'3月',theme:'多元微分',t:['数分：多元微分','高代：习题巩固','六级听力']},
+    {w:26,m:'3月',theme:'重积分',t:['数分：重积分','概率论：随机变量','Python 数据分析入门']},
+    {w:27,m:'3月',theme:'曲线积分',t:['数分：曲线积分','概率论：期望方差','了解数模流程']},
+    {w:28,m:'3月',theme:'月度收口',t:['错题重做','组好数模队','本月复盘']},
+
+    {w:29,m:'4月',theme:'曲面积分',t:['数分：曲面积分','概率论：大数定律','SQL 入门']},
+    {w:30,m:'4月',theme:'场论',t:['数分：三大公式','概率论：中心极限定理','六级真题 2 套']},
+    {w:31,m:'4月',theme:'数分总复习',t:['数分整章复习','概率论习题','数模第一次模拟']},
+    {w:32,m:'4月',theme:'月度收口',t:['期中总结','确定暑期计划','本月复盘']},
+
+    {w:33,m:'5月',theme:'概率统计',t:['概率论：参数估计','数理统计入门','六级模考']},
+    {w:34,m:'5月',theme:'常微分预习',t:['常微分方程入门','Python 项目推进','简历初稿']},
+    {w:35,m:'5月',theme:'期末与数模',t:['主课期末复习','数模训练一次','找暑期实习或科研']},
+    {w:36,m:'5月',theme:'月度收口',t:['错题重做','投递暑期机会','本月复盘']},
+
+    {w:37,m:'6月',theme:'期末考试',t:['期末考试','英语六级考试','考后复盘']},
+    {w:38,m:'6月',theme:'暑期安排',t:['确定暑期主线','数模集训计划','整理作品集']},
+    {w:39,m:'6月',theme:'数模集训',t:['数模算法学习','读优秀论文 3 篇','模拟一次']},
+    {w:40,m:'6月',theme:'项目推进',t:['Python 项目深化','写技术笔记','本月复盘']},
+
+    {w:41,m:'7月',theme:'国赛准备',t:['数模国赛专项','队伍磨合','LaTeX 排版练习']},
+    {w:42,m:'7月',theme:'科研或实习',t:['进入实验室或实习','记录每日所学','保持英语输入']},
+    {w:43,m:'7月',theme:'专业阅读',t:['读一本专业书','整理读书笔记','复盘项目']},
+    {w:44,m:'7月',theme:'月度收口',t:['大二规划初稿','本月复盘','整理资料']},
+
+    {w:45,m:'8月',theme:'美赛了解',t:['了解美赛规则','英文摘要练习','英语听力']},
+    {w:46,m:'8月',theme:'项目收尾',t:['项目收尾并上 GitHub','整理简历','写项目总结']},
+    {w:47,m:'8月',theme:'开学准备',t:['预习大二课程','准备竞赛报名','调整状态']},
+    {w:48,m:'8月',theme:'年度复盘',t:['写下大二三个数字目标','复盘全年','更新预测日志']}
+  ];
+
+  var KEY = 'freshman_48_weeks_v1';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ state = {}; }
+  if(!state.checks) state.checks = {};
+
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+
+  var monthsEl = document.getElementById('months');
+  var html = '';
+  var currentMonth = '';
+  WEEKS.forEach(function(wk){
+    if(wk.m !== currentMonth){
+      if(currentMonth) html += '</div>';
+      html += '<div class="month"><h2>' + wk.m + '</h2>';
+      currentMonth = wk.m;
+    }
+    html += '<div class="week"><div class="week-head"><span class="week-no">第 ' + wk.w + ' 周</span>' +
+      '<span class="week-theme">' + wk.theme + '</span></div>';
+    wk.t.forEach(function(txt, i){
+      var id = 'w' + wk.w + 't' + i;
+      html += '<label class="check"><input type="checkbox" data-id="' + id + '"><span class="txt">' + txt + '</span></label>';
+    });
+    html += '</div>';
+  });
+  if(currentMonth) html += '</div>';
+  monthsEl.innerHTML = html;
+
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('input[type=checkbox][data-id]'));
+  var ring = document.getElementById('ringBar');
+  var CIRC = 2 * Math.PI * 38;
+
+  function update(){
+    var done = boxes.filter(function(b){ return b.checked; }).length;
+    var total = boxes.length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('done').textContent = done;
+    document.getElementById('total').textContent = total;
+    ring.setAttribute('stroke-dasharray', CIRC.toFixed(1));
+    ring.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
+  }
+
+  boxes.forEach(function(b){
+    var id = b.getAttribute('data-id');
+    if(state.checks[id]) b.checked = true;
+    b.addEventListener('change', function(){
+      state.checks[id] = b.checked;
+      persist();
+      update();
+    });
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
