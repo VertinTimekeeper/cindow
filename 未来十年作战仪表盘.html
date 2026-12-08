@@ -16,7 +16,6 @@
     --brand-soft:#eef0ff;
     --brand-strong:#3c2eca;
     --success:#1dc981;
-    --warning:#efaa17;
     --radius:8px;
     --radius-card:14px;
     --shadow:0 1px 2px rgba(23,23,23,0.04),0 8px 24px rgba(23,23,23,0.04);
@@ -46,8 +45,6 @@
     transition:border-color .12s ease,background .12s ease;
   }
   .btn:hover{border-color:var(--brand);color:var(--brand);}
-  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand);}
-  .btn.primary:hover{background:var(--brand-strong);color:#fff;}
   .card{
     background:var(--surface);border:1px solid var(--border);
     border-radius:var(--radius-card);box-shadow:var(--shadow);
@@ -87,6 +84,22 @@
     border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
   }
   label.check input:checked + .txt{color:var(--text-muted);text-decoration:line-through;}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .chip{
+    border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
+    font-family:var(--font);font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;
+    transition:all .12s ease;
+  }
+  .chip:hover{border-color:var(--brand);color:var(--brand);}
+  .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .task-list{max-height:640px;overflow-y:auto;padding-right:4px;}
+  .task{justify-content:space-between;}
+  .task .txt{flex:1;}
+  .tag{
+    display:inline-block;font-size:11px;color:var(--text-muted);background:var(--surface-muted);
+    border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:middle;white-space:nowrap;
+  }
+  .bank-bar{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:10px;}
   .matrix-scroll{overflow-x:auto;}
   table.matrix{width:100%;border-collapse:collapse;min-width:620px;}
   table.matrix th,table.matrix td{
@@ -100,12 +113,7 @@
   }
   table.matrix input[type=number]:focus{outline:none;border-color:var(--brand);}
   .total{font-weight:600;font-size:15px;color:var(--text);}
-  .best{color:var(--brand);}
   .best-row td{background:var(--brand-soft);}
-  .badge{
-    display:inline-block;font-size:11px;font-weight:500;color:var(--brand);
-    background:var(--brand-soft);border-radius:999px;padding:2px 8px;margin-left:6px;
-  }
   .weights{font-size:12px;color:var(--text-muted);margin:0 0 14px;}
   textarea{
     width:100%;min-height:74px;resize:vertical;padding:12px;border:1px solid var(--border);
@@ -126,8 +134,9 @@
   }
   @media print{
     body{background:#fff;}
-    .btn{display:none;}
+    .btn,.filters{display:none;}
     .card{box-shadow:none;break-inside:avoid;}
+    .task-list{max-height:none;overflow:visible;}
   }
 </style>
 </head>
@@ -204,6 +213,17 @@
     <label class="check"><input type="checkbox" data-id="m10"><span class="txt">第 10 月：参加 CMC 初赛（若时间合适）</span></label>
     <label class="check"><input type="checkbox" data-id="m11"><span class="txt">第 11 月：建立信息源清单，只留 5 个</span></label>
     <label class="check"><input type="checkbox" data-id="m12"><span class="txt">第 12 月：年度复盘，写下明年三个数字目标</span></label>
+  </section>
+
+  <section class="card" id="taskBank">
+    <h2>任务总库</h2>
+    <p class="sub">按类别筛选，逐项勾选。共 <span id="bankTotal">0</span> 项任务，覆盖学业、考研、竞赛、出国、就业、投资、医保与生活。</p>
+    <div class="filters" id="filters"></div>
+    <div class="bank-bar">
+      <span id="bankScope">全部</span>
+      <span id="bankProgress">已勾选 0 / 0</span>
+    </div>
+    <div class="task-list" id="taskList"></div>
   </section>
 
   <section class="card">
@@ -288,7 +308,7 @@
 
 <script>
 (function(){
-  var KEY = 'future_dashboard_v1';
+  var KEY = 'future_dashboard_v2';
   var state = {};
   try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ state = {}; }
   if(!state.checks) state.checks = {};
@@ -299,9 +319,213 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
   }
 
-  /* ---------- checklists ---------- */
-  var checkboxes = Array.prototype.slice.call(document.querySelectorAll('input[type=checkbox][data-id]'));
-  checkboxes.forEach(function(cb){
+  /* ================= 任务总库 ================= */
+  var TASKS = [
+    /* 学业 */
+    {id:'s1', cat:'学业', phase:'大一', text:'每学期绩点目标 3.5+/4.0，并写进计划'},
+    {id:'s2', cat:'学业', phase:'大一', text:'数学分析每章合上书自己推一遍定理'},
+    {id:'s3', cat:'学业', phase:'大一', text:'高等代数每章动手算完课后题'},
+    {id:'s4', cat:'学业', phase:'大一', text:'建立三色错题本（概念/计算/思路）'},
+    {id:'s5', cat:'学业', phase:'长期', text:'每周重做一次错题，不做新题'},
+    {id:'s6', cat:'学业', phase:'长期', text:'每门课结课画出知识结构图'},
+    {id:'s7', cat:'学业', phase:'大一', text:'通过英语四级'},
+    {id:'s8', cat:'学业', phase:'大二', text:'通过英语六级'},
+    {id:'s9', cat:'学业', phase:'大一', text:'学会用 LaTeX 写数学公式'},
+    {id:'s10', cat:'学业', phase:'长期', text:'每学期读完一本数学课外书'},
+    {id:'s11', cat:'学业', phase:'长期', text:'每周日进行一次学习复盘'},
+    {id:'s12', cat:'学业', phase:'大二', text:'确认自己是否具备保研可能，绩点进前 5%'},
+
+    /* 考研 */
+    {id:'k1', cat:'考研', phase:'大二', text:'大二下确定 3 所目标院校（冲/稳/保）'},
+    {id:'k2', cat:'考研', phase:'大二', text:'查目标院校近 5 年真题、报录比、复试线'},
+    {id:'k3', cat:'考研', phase:'大二', text:'联系 1 位目标院校在读学长学姐'},
+    {id:'k4', cat:'考研', phase:'大三', text:'大三上完成数学分析第一轮'},
+    {id:'k5', cat:'考研', phase:'大三', text:'大三上完成高等代数第一轮'},
+    {id:'k6', cat:'考研', phase:'大三', text:'大三上英语单词过 3 遍'},
+    {id:'k7', cat:'考研', phase:'大三', text:'大三下专业课第二轮，按真题题型反推重点'},
+    {id:'k8', cat:'考研', phase:'大三', text:'大三下政治马原、史纲基础过一遍'},
+    {id:'k9', cat:'考研', phase:'大三', text:'暑假专业课真题第一遍，按套限时'},
+    {id:'k10', cat:'考研', phase:'大三', text:'暑假政治强化课 + 选择题刷题'},
+    {id:'k11', cat:'考研', phase:'大四', text:'大四上每周一次全真计时模考'},
+    {id:'k12', cat:'考研', phase:'大四', text:'大四上政治大题背诵成稿'},
+    {id:'k13', cat:'考研', phase:'大四', text:'准备复试英语口语自我介绍'},
+    {id:'k14', cat:'考研', phase:'大四', text:'准备复试专业课概念问答'},
+    {id:'k15', cat:'考研', phase:'大四', text:'考研初试报名与现场确认'},
+    {id:'k16', cat:'考研', phase:'大二', text:'判断是否要跨考（统计/金融/计算机）'},
+
+    /* 竞赛 */
+    {id:'c1', cat:'竞赛', phase:'大一', text:'了解全国大学生数学竞赛（CMC）规则'},
+    {id:'c2', cat:'竞赛', phase:'大一', text:'做一套 CMC 非数学类真题，找差距'},
+    {id:'c3', cat:'竞赛', phase:'大二', text:'组建 3 人数学建模固定队伍'},
+    {id:'c4', cat:'竞赛', phase:'大二', text:'参加一次全国大学生数学建模竞赛'},
+    {id:'c5', cat:'竞赛', phase:'大二', text:'寒假备赛美赛（MCM/ICM）'},
+    {id:'c6', cat:'竞赛', phase:'大二', text:'参加 CMC 初赛并复盘成绩'},
+    {id:'c7', cat:'竞赛', phase:'大三', text:'冲刺 CMC 省级以上奖项'},
+    {id:'c8', cat:'竞赛', phase:'长期', text:'读完 10 篇历年数模优秀论文'},
+    {id:'c9', cat:'竞赛', phase:'大二', text:'掌握 Python 建模库（numpy/pandas/matplotlib）'},
+    {id:'c10', cat:'竞赛', phase:'大二', text:'掌握 LaTeX 论文排版'},
+    {id:'c11', cat:'竞赛', phase:'长期', text:'每月做一次 3 天建模模拟'},
+    {id:'c12', cat:'竞赛', phase:'大三', text:'参加统计建模大赛或蓝桥杯（可选）'},
+
+    /* 出国 */
+    {id:'g1', cat:'出国', phase:'大二', text:'确定出国预算与目标地区'},
+    {id:'g2', cat:'出国', phase:'大二', text:'托福首考，目标 90+'},
+    {id:'g3', cat:'出国', phase:'大二', text:'大二暑假进实验室或做第一段科研'},
+    {id:'g4', cat:'出国', phase:'大三', text:'托福 100+ 或雅思 7.0+'},
+    {id:'g5', cat:'出国', phase:'大三', text:'美国方向考 GRE，目标 320+'},
+    {id:'g6', cat:'出国', phase:'大三', text:'大三下完成一段像样的科研'},
+    {id:'g7', cat:'出国', phase:'大三', text:'确定 3 位推荐人并保持联系'},
+    {id:'g8', cat:'出国', phase:'大三', text:'暑假写出 PS 与 CV 初稿'},
+    {id:'g9', cat:'出国', phase:'大四', text:'大四上提交 8–12 所学校申请'},
+    {id:'g10', cat:'出国', phase:'大四', text:'准备资金证明与存款冻结'},
+    {id:'g11', cat:'出国', phase:'大四', text:'办理签证与体检'},
+    {id:'g12', cat:'出国', phase:'大二', text:'评估奖学金项目与费用性价比'},
+
+    /* 就业 */
+    {id:'j1', cat:'就业', phase:'大一', text:'Python 基础语法与文件操作'},
+    {id:'j2', cat:'就业', phase:'大二', text:'SQL 多表连接与分组聚合'},
+    {id:'j3', cat:'就业', phase:'大二', text:'数据结构与算法基础'},
+    {id:'j4', cat:'就业', phase:'大二', text:'完成第一个完整数据分析项目'},
+    {id:'j5', cat:'就业', phase:'大二', text:'大二暑假拿到第一段实习'},
+    {id:'j6', cat:'就业', phase:'大三', text:'LeetCode 完成 100 题'},
+    {id:'j7', cat:'就业', phase:'大三', text:'机器学习入门（周志华或吴恩达）'},
+    {id:'j8', cat:'就业', phase:'大三', text:'LeetCode 完成 200 题'},
+    {id:'j9', cat:'就业', phase:'大三', text:'大三下投递暑期实习'},
+    {id:'j10', cat:'就业', phase:'大三', text:'大三暑假争取大厂实习并转正'},
+    {id:'j11', cat:'就业', phase:'大四', text:'秋招投递 30 家以上'},
+    {id:'j12', cat:'就业', phase:'大四', text:'准备 STAR 行为面试案例'},
+    {id:'j13', cat:'就业', phase:'大四', text:'准备项目讲解（问题—方案—取舍—结果）'},
+    {id:'j14', cat:'就业', phase:'大四', text:'准备求职简历一页纸'},
+
+    /* 投资 */
+    {id:'t1', cat:'投资', phase:'长期', text:'建立 3–6 个月生活费的应急金'},
+    {id:'t2', cat:'投资', phase:'大一', text:'学习指数基金与复利基础'},
+    {id:'t3', cat:'投资', phase:'大二', text:'了解 QDII 合规参与美股的渠道'},
+    {id:'t4', cat:'投资', phase:'大二', text:'选择 1–2 只宽基指数 QDII'},
+    {id:'t5', cat:'投资', phase:'长期', text:'设定每月固定日期与金额自动定投'},
+    {id:'t6', cat:'投资', phase:'长期', text:'记录每笔买入的理由、金额、净值'},
+    {id:'t7', cat:'投资', phase:'长期', text:'每年做一次资产再平衡'},
+    {id:'t8', cat:'投资', phase:'大一', text:'读完《漫步华尔街》'},
+    {id:'t9', cat:'投资', phase:'长期', text:'坚持不用杠杆、不追热点'},
+    {id:'t10', cat:'投资', phase:'长期', text:'每年做一次投资复盘'},
+    {id:'t11', cat:'投资', phase:'大二', text:'了解汇率与 QDII 溢价风险'},
+    {id:'t12', cat:'投资', phase:'长期', text:'确认投资只用闲钱，不影响学业'},
+
+    /* 医保 */
+    {id:'y1', cat:'医保', phase:'大一', text:'入学参加大学生医保（城乡居民医保）'},
+    {id:'y2', cat:'医保', phase:'大一', text:'下载国家医保服务平台 APP'},
+    {id:'y3', cat:'医保', phase:'大一', text:'了解校医院首诊与转诊流程'},
+    {id:'y4', cat:'医保', phase:'大二', text:'了解异地就医备案流程'},
+    {id:'y5', cat:'医保', phase:'大二', text:'配置百万医疗险（看清健康告知）'},
+    {id:'y6', cat:'医保', phase:'大二', text:'配置一份意外险'},
+    {id:'y7', cat:'医保', phase:'长期', text:'保留发票、病历、费用清单'},
+    {id:'y8', cat:'医保', phase:'长期', text:'每年检查一次保单与保障范围'},
+    {id:'y9', cat:'医保', phase:'大一', text:'了解本校医保报销比例与流程'},
+    {id:'y10', cat:'医保', phase:'长期', text:'区分医保与商业险，不本末倒置'},
+
+    /* 生活 */
+    {id:'l1', cat:'生活', phase:'长期', text:'保证每天 7 小时以上睡眠'},
+    {id:'l2', cat:'生活', phase:'长期', text:'每周运动 3 次，每次 30 分钟'},
+    {id:'l3', cat:'生活', phase:'长期', text:'每 45 分钟起身活动，保护颈椎视力'},
+    {id:'l4', cat:'生活', phase:'长期', text:'每月一次半日离线复盘'},
+    {id:'l5', cat:'生活', phase:'长期', text:'每年和一位行业前辈或学长深聊'},
+    {id:'l6', cat:'生活', phase:'长期', text:'建立 5 个高质量信息源'},
+    {id:'l7', cat:'生活', phase:'长期', text:'删除低质量推送与短视频依赖'},
+    {id:'l8', cat:'生活', phase:'长期', text:'写预测日志，记录判断与概率'},
+    {id:'l9', cat:'生活', phase:'长期', text:'每半年校准一次预测准确率'},
+    {id:'l10', cat:'生活', phase:'大二', text:'和家里沟通四选一的预算与风险'},
+    {id:'l11', cat:'生活', phase:'长期', text:'每月统计一次时间去向'},
+    {id:'l12', cat:'生活', phase:'长期', text:'每年做一次体检'}
+  ];
+
+  var CATS = ['全部','学业','考研','竞赛','出国','就业','投资','医保','生活'];
+  var currentCat = '全部';
+  var filtersEl = document.getElementById('filters');
+  var listEl = document.getElementById('taskList');
+  var bankProgressEl = document.getElementById('bankProgress');
+  var bankScopeEl = document.getElementById('bankScope');
+
+  document.getElementById('bankTotal').textContent = TASKS.length;
+
+  function renderFilters(){
+    filtersEl.innerHTML = '';
+    CATS.forEach(function(cat){
+      var b = document.createElement('button');
+      b.className = 'chip' + (cat === currentCat ? ' active' : '');
+      b.type = 'button';
+      b.textContent = cat;
+      b.addEventListener('click', function(){
+        currentCat = cat;
+        renderFilters();
+        renderTasks();
+      });
+      filtersEl.appendChild(b);
+    });
+  }
+
+  function renderTasks(){
+    var visible = TASKS.filter(function(t){
+      return currentCat === '全部' || t.cat === currentCat;
+    });
+    bankScopeEl.textContent = currentCat === '全部' ? '全部任务' : currentCat;
+    listEl.innerHTML = '';
+    visible.forEach(function(t){
+      var label = document.createElement('label');
+      label.className = 'check task';
+      label.innerHTML = '<input type="checkbox" data-id="' + t.id + '">' +
+        '<span class="txt">' + t.text + '<span class="tag">' + t.phase + '</span></span>';
+      listEl.appendChild(label);
+    });
+    bindChecks();
+    updateBankProgress();
+    updateProgress();
+  }
+
+  function bindChecks(){
+    listEl.querySelectorAll('input[type=checkbox][data-id]').forEach(function(cb){
+      if(cb.dataset.bound) return;
+      cb.dataset.bound = '1';
+      var id = cb.getAttribute('data-id');
+      if(state.checks[id]) cb.checked = true;
+      cb.addEventListener('change', function(){
+        state.checks[id] = cb.checked;
+        persist();
+        updateBankProgress();
+        updateProgress();
+      });
+    });
+  }
+
+  function updateBankProgress(){
+    var visible = TASKS.filter(function(t){
+      return currentCat === '全部' || t.cat === currentCat;
+    });
+    var done = visible.filter(function(t){ return !!state.checks[t.id]; }).length;
+    bankProgressEl.textContent = '已勾选 ' + done + ' / ' + visible.length;
+  }
+
+  /* ================= 进度环 ================= */
+  var ring = document.getElementById('ringBar');
+  var CIRC = 2 * Math.PI * 52;
+  var staticChecks = Array.prototype.slice.call(document.querySelectorAll('input[type=checkbox][data-id]'))
+    .filter(function(cb){ return cb.closest('#taskBank') === null; })
+    .map(function(cb){ return cb.getAttribute('data-id'); });
+
+  function updateProgress(){
+    var ids = staticChecks.concat(TASKS.map(function(t){ return t.id; }));
+    var done = ids.filter(function(id){ return !!state.checks[id]; }).length;
+    var total = ids.length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('doneCount').textContent = done;
+    document.getElementById('totalCount').textContent = total;
+    ring.setAttribute('stroke-dasharray', CIRC.toFixed(1));
+    ring.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
+  }
+
+  /* ================= 静态清单绑定 ================= */
+  document.querySelectorAll('input[type=checkbox][data-id]').forEach(function(cb){
+    if(cb.closest('#taskBank')) return;
     var id = cb.getAttribute('data-id');
     if(state.checks[id]) cb.checked = true;
     cb.addEventListener('change', function(){
@@ -311,21 +535,7 @@
     });
   });
 
-  var ring = document.getElementById('ringBar');
-  var CIRC = 2 * Math.PI * 52;
-
-  function updateProgress(){
-    var done = checkboxes.filter(function(c){ return c.checked; }).length;
-    var total = checkboxes.length;
-    var pct = total ? Math.round(done / total * 100) : 0;
-    document.getElementById('pct').textContent = pct + '%';
-    document.getElementById('doneCount').textContent = done;
-    document.getElementById('totalCount').textContent = total;
-    ring.setAttribute('stroke-dasharray', CIRC.toFixed(1));
-    ring.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
-  }
-
-  /* ---------- matrix ---------- */
+  /* ================= 决策矩阵 ================= */
   var WEIGHTS = { interest:0.30, ability:0.25, money:0.20, risk:0.15, goal:0.10 };
   var rows = Array.prototype.slice.call(document.querySelectorAll('#matrixBody tr'));
 
@@ -353,12 +563,7 @@
       var score = parseInt(row.querySelector('.total').textContent, 10);
       row.classList.toggle('best-row', score === bestScore && bestScore > 0);
     });
-    var bestEl = document.getElementById('bestName');
-    bestEl.textContent = bestName;
-    persistMatrix();
-  }
-
-  function persistMatrix(){
+    document.getElementById('bestName').textContent = bestName;
     rows.forEach(function(row){
       var opt = row.getAttribute('data-opt');
       state.matrix[opt] = state.matrix[opt] || {};
@@ -383,7 +588,7 @@
     });
   });
 
-  /* ---------- review text ---------- */
+  /* ================= 复盘文本 ================= */
   var tip = document.getElementById('savedTip');
   var tipTimer = null;
   document.querySelectorAll('textarea[data-key]').forEach(function(ta){
@@ -400,9 +605,11 @@
     });
   });
 
-  /* ---------- init ---------- */
-  updateProgress();
+  /* ================= 初始化 ================= */
+  renderFilters();
+  renderTasks();
   computeMatrix();
+  updateProgress();
 })();
 </script>
 </body>
