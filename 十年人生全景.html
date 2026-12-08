@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>十年人生全景</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1060px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);max-width:680px;margin:0 0 28px;}
+  .timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:28px;}
+  .phase{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px 16px;box-shadow:var(--shadow);}
+  .phase b{display:block;font-size:13px;font-weight:600;}
+  .phase span{font-size:11px;color:var(--text-muted);}
+  .phase em{display:block;font-style:normal;font-size:12px;color:var(--brand);margin-top:4px;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;}
+  .chip{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-family:var(--font);font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;transition:all .12s;}
+  .chip:hover{border-color:var(--brand);color:var(--brand);}
+  .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 20px;}
+  .meta{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+  .dim{font-size:11px;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:2px 9px;}
+  .ph{font-size:11px;color:var(--text-muted);}
+  .card h3{font-size:14px;font-weight:600;margin:0 0 6px;}
+  .card p{font-size:13px;color:var(--text-muted);margin:0;}
+  .scenarios{margin-top:40px;}
+  .scenarios h2{font-size:17px;font-weight:600;margin:0 0 6px;}
+  .scenarios .note{font-size:13px;color:var(--text-muted);margin:0 0 16px;}
+  .sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;}
+  .sc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;}
+  .sc b{display:block;font-size:13px;margin-bottom:4px;}
+  .sc span{font-size:12px;color:var(--text-muted);}
+  .truth{margin-top:36px;background:var(--brand-soft);border-radius:var(--radius-card);padding:22px 24px;font-size:15px;line-height:1.85;}
+  .truth em{font-style:normal;color:var(--brand);font-weight:600;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:36px;}
+  @media (max-width:720px){
+    .wrap{padding:28px 14px 60px;}
+    h1{font-size:24px;}
+    .timeline{grid-template-columns:1fr 1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="kicker">TEN-YEAR LANDSCAPE</p>
+  <h1>十年人生全景</h1>
+  <p class="lead">不是四年，是十年。学业和职业只是其中两条线，恋爱、婚姻、父母、城市、健康同样决定你过成什么样的人。</p>
+
+  <section class="timeline">
+    <div class="phase"><b>18–20 岁</b><span>大学前段</span><em>探索期</em></div>
+    <div class="phase"><b>21–22 岁</b><span>大学后段</span><em>建仓期</em></div>
+    <div class="phase"><b>23–25 岁</b><span>毕业初期</span><em>起飞期</em></div>
+    <div class="phase"><b>26–28 岁</b><span>职业与关系定型</span><em>定型期</em></div>
+  </section>
+
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+
+  <section class="scenarios">
+    <h2>十年后可能的人生版本</h2>
+    <p class="note">不是你一定会成为谁，而是十年里你会看到身边人分成这几种。</p>
+    <div class="sc-grid">
+      <div class="sc"><b>A 技术深耕</b><span>读研 → 大厂或研究所 → 一线城市，收入高、节奏快，婚恋普遍偏晚。</span></div>
+      <div class="sc"><b>B 稳定路线</b><span>考公或教师 → 二三线城市，生活稳定，较早结婚生育。</span></div>
+      <div class="sc"><b>C 海外路径</b><span>留学 → 海外工作或回国，身份、文化适应是主要变量。</span></div>
+      <div class="sc"><b>D 转行创业</b><span>高方差路线，少数人成功，多数人经历反复试错。</span></div>
+      <div class="sc"><b>E 关系优先</b><span>较早成家，事业稳中求进，生活质量取决于伴侣与家庭支持。</span></div>
+      <div class="sc"><b>F 慢速探索</b><span>频繁换方向，30 岁前仍在寻找，风险与自由并存。</span></div>
+    </div>
+  </section>
+
+  <section class="truth">
+    <em>十年里，职业决定你的收入曲线，亲密关系决定你的幸福曲线，健康决定这两条曲线能走多远。</em>
+    只盯学业和赚钱，是把自己活成一张简历。真正的问题是：你想和谁、在哪个城市、过什么样的日常。
+  </section>
+
+  <footer>十年全景 · 与作战手册、仪表盘配合使用</footer>
+</div>
+
+<script>
+(function(){
+  var DIMS = ['全部','学业','职业','恋爱','婚姻家庭','社交','健康','金钱','城市','父母','精神'];
+  var DATA = [
+    /* 学业 */
+    {d:'学业',p:'18–20 探索',t:'地基与方向',b:'数学分析、高等代数决定你的上限。绩点开始成为保研、出国、考研的硬门槛，别等到大三才后悔。'},
+    {d:'学业',p:'21–22 建仓',t:'三选一收口',b:'考研、申请、就业必须选一条主线。专业课、语言、实习同时收口，精力要集中。'},
+    {d:'学业',p:'23–25 起飞',t:'从考试到解决问题',b:'读研或工作后，评价标准从分数变成产出。学会提问、写清楚、把事做完。'},
+    {d:'学业',p:'26–28 定型',t:'学历定型',b:'学历基本定型，之后靠自学与项目。真正的差距来自持续学习的速度。'},
+
+    /* 职业 */
+    {d:'职业',p:'18–20 探索',t:'方向试探',b:'不需要确定职业，但要用实习、竞赛、项目去试错，排除自己不喜欢什么。'},
+    {d:'职业',p:'21–22 建仓',t:'第一份实习',b:'第一段实习决定你入行的起点。大厂、国企、创业公司各有代价，先上车再优化。'},
+    {d:'职业',p:'23–25 起飞',t:'前三年定型',b:'职业习惯、行业认知、人脉在这三年形成。频繁跳槽会稀释积累，除非有明确跃迁。'},
+    {d:'职业',p:'26–28 定型',t:'第一次分层',b:'技术深耕、转管理、转行、考编，四条路开始分岔。选择前先算清收入、强度与兴趣。'},
+
+    /* 恋爱 */
+    {d:'恋爱',p:'18–20 探索',t:'认识自己要什么',b:'扩大社交圈，练习表达与拒绝。不将就，也不因为孤独随便开始。恋爱不是任务，别用 KPI 思维。'},
+    {d:'恋爱',p:'21–22 建仓',t:'第一段稳定关系',b:'可能出现一段认真关系。毕业去向会成为压力测试：异地、考研、出国，都会暴露价值观差异。'},
+    {d:'恋爱',p:'23–25 起飞',t:'现实条件入场',b:'城市、收入、家庭背景开始成为主要矛盾。学会沟通边界，也要警惕控制、消耗和自我牺牲式付出。'},
+    {d:'恋爱',p:'26–28 定型',t:'走向婚姻或分开',b:'关系的核心问题变成：价值观、家庭观、金钱观是否一致。合不来及时止损，比硬撑更负责。'},
+
+    /* 婚姻家庭 */
+    {d:'婚姻家庭',p:'18–20 探索',t:'先建立自我',b:'这个阶段不需要考虑婚姻。先成为一个能独立生活、能对自己负责的人。'},
+    {d:'婚姻家庭',p:'21–22 建仓',t:'不必焦虑',b:'周围人开始恋爱、见家长，但你不必跟进度。婚姻是长期合作，不是打卡。'},
+    {d:'婚姻家庭',p:'23–25 起飞',t:'现实议题',b:'部分人开始谈婚论嫁，房子、彩礼、城市、双方父母成为真实问题。提前沟通，别等问题爆发。'},
+    {d:'婚姻家庭',p:'26–28 定型',t:'结婚与生育决策',b:'结婚、生育、育儿成本与职业冲突集中出现。先算清钱、时间与分工，再决定节奏。'},
+
+    /* 社交 */
+    {d:'社交',p:'18–20 探索',t:'建立关系与独处',b:'宿舍、社团、课堂是社交起点。同时学会独处，不把安全感全押在别人身上。'},
+    {d:'社交',p:'21–22 建仓',t:'筛出深度朋友',b:'留下 3–5 个能说真话的朋友，比一百个点赞有用。开始维护弱关系网络。'},
+    {d:'社交',p:'23–25 起飞',t:'同事与异地友情',b:'进入职场后社交变功利，学会区分同事与朋友。异地友情靠主动维护。'},
+    {d:'社交',p:'26–28 定型',t:'质量大于数量',b:'朋友圈收缩是正常的。把时间给真正重要的人，减少消耗型社交。'},
+
+    /* 健康 */
+    {d:'健康',p:'18–20 探索',t:'别透支',b:'作息、运动、视力、颈椎，现在养成习惯成本最低。熬夜的账会在十年后一起还。'},
+    {d:'健康',p:'21–22 建仓',t:'体力巅峰',b:'这是身体最好的阶段，但考研、实习容易透支。保持每周三次运动。'},
+    {d:'健康',p:'23–25 起飞',t:'久坐与外卖',b:'第一次体检异常常在这几年出现。控制体重、睡眠和久坐，比买保险更有效。'},
+    {d:'健康',p:'26–28 定型',t:'长期习惯',b:'代谢开始下降。建立可持续的运动与体检习惯，决定你后半程的生活质量。'},
+
+    /* 金钱 */
+    {d:'金钱',p:'18–20 探索',t:'记账与第一笔投资',b:'学会记账，拿奖学金和小额闲钱做指数定投，先建立金钱观，而不是追求收益。'},
+    {d:'金钱',p:'21–22 建仓',t:'实习收入与应急金',b:'第一笔工资先存应急金。远离校园贷、消费贷和任何“稳赚”的承诺。'},
+    {d:'金钱',p:'23–25 起飞',t:'工资与消费主义',b:'收入上升，消费也会上升。控制固定支出，别让房租和分期吃掉积蓄。'},
+    {d:'金钱',p:'26–28 定型',t:'资产配置',b:'开始考虑保险、基金、买房或租房的长期决策。先保障，再投资，最后才是享受。'},
+
+    /* 城市 */
+    {d:'城市',p:'18–20 探索',t:'学校所在城市',b:'利用大学四年熟悉一座城市，判断自己适合大城市还是小城市。'},
+    {d:'城市',p:'21–22 建仓',t:'城市偏好形成',b:'实习和考研会让你对城市有真实体感：通勤、房租、机会密度。'},
+    {d:'城市',p:'23–25 起飞',t:'一线还是回家',b:'一线机会多但成本高，家乡稳定但天花板低。没有标准答案，只有取舍。'},
+    {d:'城市',p:'26–28 定型',t:'定居决策',b:'房价、户口、父母距离、伴侣意愿，共同决定你最终留在哪。越早讨论越好。'},
+
+    /* 父母 */
+    {d:'父母',p:'18–20 探索',t:'离家与独立',b:'第一次长期离家，学会自己处理生活和情绪，也理解父母的不容易。'},
+    {d:'父母',p:'21–22 建仓',t:'他们开始变老',b:'父母健康开始出现小问题。多打电话，了解家庭真实的经济与健康状况。'},
+    {d:'父母',p:'23–25 起飞',t:'经济独立与边界',b:'开始反哺家庭，同时建立边界。孝顺不等于无条件服从。'},
+    {d:'父母',p:'26–28 定型',t:'养老与催婚',b:'父母养老、催婚、代际观念冲突集中出现。提前沟通，比临时对抗好。'},
+
+    /* 精神 */
+    {d:'精神',p:'18–20 探索',t:'从被安排到自己选',b:'大学最大的变化是没人再替你安排。迷茫是正常的，先行动再想意义。'},
+    {d:'精神',p:'21–22 建仓',t:'价值观成形',b:'开始形成自己的判断标准：什么值得追求，什么可以放弃。多读、多聊、多复盘。'},
+    {d:'精神',p:'23–25 起飞',t:'意义感危机',b:'工作后容易陷入“赚钱—消费”的循环。培养一个与收入无关的爱好。'},
+    {d:'精神',p:'26–28 定型',t:'接受平凡',b:'多数人不会成为传奇。找到能长期给你力量的东西：关系、创造、信仰或兴趣。'}
+  ];
+
+  var current = '全部';
+  var chipsEl = document.getElementById('chips');
+  var gridEl = document.getElementById('grid');
+
+  function renderChips(){
+    chipsEl.innerHTML = '';
+    DIMS.forEach(function(d){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (d === current ? ' active' : '');
+      b.textContent = d;
+      b.addEventListener('click', function(){ current = d; renderChips(); render(); });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function render(){
+    var list = DATA.filter(function(it){ return current === '全部' || it.d === current; });
+    gridEl.innerHTML = list.map(function(it){
+      return '<div class="card">' +
+        '<div class="meta"><span class="dim">' + it.d + '</span><span class="ph">' + it.p + '</span></div>' +
+        '<h3>' + it.t + '</h3><p>' + it.b + '</p></div>';
+    }).join('');
+  }
+
+  renderChips();
+  render();
+})();
+</script>
+</body>
+</html>
