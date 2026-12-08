@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>装机配置助手</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:860px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);margin:0 0 28px;}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:20px 22px;margin-bottom:16px;}
+  .panel h2{font-size:14px;font-weight:600;margin:0 0 12px;}
+  .budget-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .budget-row input[type=number]{width:150px;font-family:var(--font);font-size:15px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-muted);color:var(--text);}
+  .budget-row input[type=range]{flex:1;min-width:180px;accent-color:var(--brand);}
+  .budget-row span{font-size:13px;color:var(--text-muted);}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-family:var(--font);font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer;transition:all .12s;}
+  .chip:hover{border-color:var(--brand);color:var(--brand);}
+  .chip.active{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);margin-top:14px;cursor:pointer;}
+  .toggle input{accent-color:var(--brand);width:16px;height:16px;}
+  .total{display:flex;align-items:baseline;gap:10px;margin-bottom:18px;}
+  .total b{font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--brand);}
+  .total span{font-size:12px;color:var(--text-muted);}
+  .alloc{display:flex;flex-direction:column;gap:9px;}
+  .alloc-row{display:grid;grid-template-columns:64px 1fr 92px;align-items:center;gap:10px;font-size:13px;}
+  .alloc-row .name{color:var(--text-muted);}
+  .bar{height:9px;background:var(--surface-muted);border-radius:999px;overflow:hidden;}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width .25s;}
+  .alloc-row .amt{text-align:right;font-variant-numeric:tabular-nums;}
+  table.tiers{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;}
+  table.tiers td{padding:8px 10px;border-bottom:1px solid var(--border);}
+  table.tiers tr:last-child td{border-bottom:none;}
+  table.tiers td:first-child{color:var(--text-muted);width:90px;}
+  .tip{background:var(--brand-soft);border-radius:var(--radius-card);padding:16px 18px;font-size:13.5px;margin-top:16px;}
+  .tip b{color:var(--brand);}
+  .disclaimer{font-size:12px;color:var(--text-muted);margin-top:14px;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:36px;}
+  @media (max-width:600px){
+    .wrap{padding:26px 14px 60px;}
+    h1{font-size:24px;}
+    .alloc-row{grid-template-columns:56px 1fr 78px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">BUILD PLANNER</p>
+  <h1>装机配置助手</h1>
+  <p class="lead">输入预算，选用途，直接看钱该往哪花。型号是方向，不是购物清单。</p>
+
+  <div class="panel">
+    <h2>预算</h2>
+    <div class="budget-row">
+      <input type="number" id="budgetNum" min="3000" max="40000" step="500" value="8000">
+      <input type="range" id="budgetRange" min="3000" max="40000" step="500" value="8000">
+      <span>元</span>
+    </div>
+    <label class="toggle"><input type="checkbox" id="withExtras" checked> 包含显示器与外设</label>
+  </div>
+
+  <div class="panel">
+    <h2>主要用途（可多选）</h2>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="panel">
+    <h2>预算分配建议</h2>
+    <div class="total"><b id="totalText">¥8,000</b><span>按当前用途估算</span></div>
+    <div class="alloc" id="alloc"></div>
+    <div class="tip" id="tip"></div>
+    <p class="disclaimer">价格为估算区间，随行情波动；实际购买请以独立实测与历史价格为准。</p>
+  </div>
+
+  <div class="panel">
+    <h2>这一档大概能买到</h2>
+    <table class="tiers">
+      <tr><td>CPU</td><td id="tCpu"></td></tr>
+      <tr><td>显卡</td><td id="tGpu"></td></tr>
+      <tr><td>内存</td><td id="tRam"></td></tr>
+      <tr><td>固态</td><td id="tSsd"></td></tr>
+      <tr><td>电源</td><td id="tPsu"></td></tr>
+    </table>
+  </div>
+
+  <footer>预算有限时，先补瓶颈 · 不是每一分钱都要花满</footer>
+</div>
+
+<script>
+(function(){
+  var USES = ['学习办公','编程','AI/深度学习','游戏','剪辑','建模'];
+  var W = {
+    '学习办公': {cpu:16,gpu:12,mb:10,ram:11,ssd:11,psu:7,cool:5,case:5,monitor:15,periph:8},
+    '编程':     {cpu:18,gpu:12,mb:10,ram:14,ssd:12,psu:7,cool:5,case:5,monitor:12,periph:5},
+    'AI/深度学习':{cpu:12,gpu:35,mb:10,ram:13,ssd:10,psu:8,cool:5,case:4,monitor:2,periph:1},
+    '游戏':     {cpu:14,gpu:38,mb:9,ram:9,ssd:9,psu:8,cool:5,case:5,monitor:2,periph:1},
+    '剪辑':     {cpu:18,gpu:28,mb:9,ram:12,ssd:12,psu:7,cool:5,case:5,monitor:3,periph:1},
+    '建模':     {cpu:15,gpu:32,mb:9,ram:12,ssd:10,psu:7,cool:5,case:5,monitor:4,periph:1}
+  };
+  var LABEL = {cpu:'CPU',gpu:'显卡',mb:'主板',ram:'内存',ssd:'固态',psu:'电源',cool:'散热',case:'机箱',monitor:'显示器',periph:'外设'};
+  var ORDER = ['cpu','gpu','mb','ram','ssd','psu','cool','case','monitor','periph'];
+
+  var selected = ['编程'];
+  var budget = 8000;
+  var withExtras = true;
+
+  var chipsEl = document.getElementById('chips');
+  var budgetNum = document.getElementById('budgetNum');
+  var budgetRange = document.getElementById('budgetRange');
+  var withExtrasEl = document.getElementById('withExtras');
+
+  function renderChips(){
+    chipsEl.innerHTML = '';
+    USES.forEach(function(u){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (selected.indexOf(u) > -1 ? ' active' : '');
+      b.textContent = u;
+      b.addEventListener('click', function(){
+        var i = selected.indexOf(u);
+        if(i > -1){ if(selected.length > 1) selected.splice(i,1); }
+        else selected.push(u);
+        renderChips(); compute();
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function weights(){
+    var sum = {};
+    ORDER.forEach(function(k){ sum[k] = 0; });
+    selected.forEach(function(u){
+      ORDER.forEach(function(k){ sum[k] += W[u][k] || 0; });
+    });
+    ORDER.forEach(function(k){ sum[k] = sum[k] / selected.length; });
+    if(!withExtras){ sum.monitor = 0; sum.periph = 0; }
+    var total = 0;
+    ORDER.forEach(function(k){ total += sum[k]; });
+    ORDER.forEach(function(k){ sum[k] = total > 0 ? sum[k] / total * 100 : 0; });
+    return sum;
+  }
+
+  function roundTo(n, step){ return Math.round(n / step) * step; }
+
+  function gpuTier(b){
+    if(b < 4500) return '核显或入门独显';
+    if(b < 7000) return 'RTX 4060 / RX 7600 级';
+    if(b < 10000) return 'RTX 4070 / RX 7800 XT 级';
+    if(b < 15000) return 'RTX 4070 Ti Super / 5070 Ti 级（16G 显存）';
+    if(b < 22000) return 'RTX 4080 / 5080 级';
+    return 'RTX 4090 / 5090 级';
+  }
+  function cpuTier(b){
+    if(b < 5000) return '6 核入门（R5 / i5）';
+    if(b < 8000) return '6–8 核主流';
+    if(b < 12000) return '8 核中高端';
+    return '12 核以上 / 旗舰';
+  }
+  function ramTier(b){
+    if(b < 5000) return '16GB 双通道';
+    if(b < 9000) return '32GB 双通道';
+    if(b < 15000) return '32–64GB';
+    return '64–128GB';
+  }
+  function ssdTier(b){
+    if(b < 5000) return '1TB NVMe TLC';
+    if(b < 12000) return '1–2TB NVMe TLC';
+    return '2TB 以上 NVMe';
+  }
+  function psuTier(b){
+    if(b < 6000) return '550W 80Plus 铜牌以上';
+    if(b < 10000) return '650–750W 金牌';
+    if(b < 15000) return '850W 金牌';
+    return '1000W 以上 金牌';
+  }
+  function tipFor(){
+    var out = [];
+    if(selected.indexOf('AI/深度学习') > -1) out.push('AI 场景显存放第一位：12G 起步，16G 更稳，内存 32G 以上。');
+    if(selected.indexOf('游戏') > -1) out.push('游戏看显卡，但电源别省；显示器刷新率要和显卡匹配。');
+    if(selected.indexOf('剪辑') > -1) out.push('剪辑吃多核 CPU、大内存和快速固态，显存也要够。');
+    if(selected.indexOf('建模') > -1) out.push('建模显卡与内存并重，显示器优先 sRGB 色域。');
+    if(selected.indexOf('编程') > -1) out.push('编程优先内存与固态，显卡够用即可，别为游戏性能多付钱。');
+    if(selected.indexOf('学习办公') > -1) out.push('学习办公别追高配，静音、护眼、稳定比跑分重要。');
+    if(!withExtras) out.push('未包含显示器与外设，记得给屏幕和椅子留预算。');
+    return '<b>提醒：</b>' + out.join(' ');
+  }
+
+  function compute(){
+    var w = weights();
+    document.getElementById('totalText').textContent = '¥' + budget.toLocaleString('zh-CN');
+    var html = '';
+    ORDER.forEach(function(k){
+      if(w[k] <= 0) return;
+      var amt = roundTo(budget * w[k] / 100, 10);
+      html += '<div class="alloc-row">' +
+        '<span class="name">' + LABEL[k] + '</span>' +
+        '<div class="bar"><i style="width:' + w[k].toFixed(1) + '%"></i></div>' +
+        '<span class="amt">¥' + amt.toLocaleString('zh-CN') + '</span>' +
+      '</div>';
+    });
+    document.getElementById('alloc').innerHTML = html;
+    document.getElementById('tip').innerHTML = tipFor();
+    document.getElementById('tCpu').textContent = cpuTier(budget);
+    document.getElementById('tGpu').textContent = gpuTier(budget);
+    document.getElementById('tRam').textContent = ramTier(budget);
+    document.getElementById('tSsd').textContent = ssdTier(budget);
+    document.getElementById('tPsu').textContent = psuTier(budget);
+  }
+
+  function syncBudget(v){
+    budget = Math.max(3000, Math.min(40000, Number(v) || 8000));
+    budgetNum.value = budget;
+    budgetRange.value = budget;
+    compute();
+  }
+
+  budgetNum.addEventListener('input', function(){ syncBudget(this.value); });
+  budgetRange.addEventListener('input', function(){ syncBudget(this.value); });
+  withExtrasEl.addEventListener('change', function(){ withExtras = this.checked; compute(); });
+
+  renderChips();
+  compute();
+})();
+</script>
+</body>
+</html>
