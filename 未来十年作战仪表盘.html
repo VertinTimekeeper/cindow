@@ -40,6 +40,7 @@
     transition:border-color .12s ease,background .12s ease;
   }
   .btn:hover{border-color:var(--brand);color:var(--brand);}
+  .hero-actions{display:flex;gap:8px;flex-wrap:wrap;}
   .card{
     background:var(--surface);border:1px solid var(--border);
     border-radius:var(--radius-card);box-shadow:var(--shadow);
@@ -173,7 +174,13 @@
       <h1>未来十年作战仪表盘</h1>
       <p>不预测未来，只购买选择权。勾选进度、给方向打分、每周复盘。</p>
     </div>
-    <button class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+    <div class="hero-actions">
+      <button class="btn" id="exportBtn">导出备份</button>
+      <button class="btn" id="importBtn">导入备份</button>
+      <button class="btn" id="resetBtn">清空数据</button>
+      <button class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
   </header>
 
   <section class="card">
@@ -1013,6 +1020,87 @@
     });
   }
 
+  /* ================= 备份与恢复 ================= */
+  function exportData(){
+    var payload = {
+      app: 'future-dashboard',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      state: state
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '作战仪表盘备份-' + currentMonthStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function hydrateAll(){
+    document.querySelectorAll('input[type=checkbox][data-id]').forEach(function(cb){
+      if(cb.closest('#taskBank')) return;
+      var id = cb.getAttribute('data-id');
+      cb.checked = !!state.checks[id];
+    });
+    rows.forEach(function(row){
+      var opt = row.getAttribute('data-opt');
+      Object.keys(WEIGHTS).forEach(function(dim){
+        var input = row.querySelector('input[data-dim="' + dim + '"]');
+        if(input && state.matrix[opt] && state.matrix[opt][dim] !== undefined){
+          input.value = state.matrix[opt][dim];
+        }
+      });
+    });
+    document.querySelectorAll('textarea[data-key]').forEach(function(ta){
+      var key = ta.getAttribute('data-key');
+      ta.value = state.text[key] !== undefined ? state.text[key] : '';
+    });
+    if(FOCUS_STAGES.indexOf(state.focusStage) !== -1) focusStage = state.focusStage;
+    renderFilters();
+    renderTasks();
+    renderFocusStages();
+    renderFocus();
+    renderMonth();
+    computeMatrix();
+    updateProgress();
+  }
+
+  function handleImport(){
+    var fileInput = document.getElementById('importFile');
+    var f = fileInput.files && fileInput.files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var obj = JSON.parse(reader.result);
+        var s = (obj && obj.state) ? obj.state : obj;
+        if(!s || typeof s !== 'object') throw new Error('bad');
+        state.checks = s.checks || {};
+        state.text = s.text || {};
+        state.matrix = s.matrix || {};
+        state.due = s.due || {};
+        if(s.focusStage) state.focusStage = s.focusStage;
+        persist();
+        hydrateAll();
+        alert('导入成功');
+      }catch(e){
+        alert('文件格式不正确，导入失败');
+      }
+      fileInput.value = '';
+    };
+    reader.readAsText(f, 'utf-8');
+  }
+
+  function resetData(){
+    if(!confirm('确定清空所有勾选、排期与复盘吗？此操作不可撤销。')) return;
+    state = {checks:{}, text:{}, matrix:{}, due:{}, focusStage:'大一'};
+    persist();
+    hydrateAll();
+  }
+
   /* ================= 进度环 ================= */
   var ring = document.getElementById('ringBar');
   var CIRC = 2 * Math.PI * 52;
@@ -1128,6 +1216,13 @@
   try { todayLabel.textContent = new Date().toLocaleDateString('zh-CN'); } catch(e){ todayLabel.textContent = ''; }
   monthPicker.value = currentMonthStr();
   monthPicker.addEventListener('change', renderMonth);
+
+  document.getElementById('exportBtn').addEventListener('click', exportData);
+  document.getElementById('importBtn').addEventListener('click', function(){
+    document.getElementById('importFile').click();
+  });
+  document.getElementById('importFile').addEventListener('change', handleImport);
+  document.getElementById('resetBtn').addEventListener('click', resetData);
 
   renderFilters();
   renderTasks();
