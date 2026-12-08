@@ -139,6 +139,9 @@ describe("弹幕调度纯逻辑", () => {
 
     feed.remove("local");
     expect(feed.query(11, 13)).toEqual([]);
+    // 渲染层靠 isDeleted 撤掉已经飞在屏上的条目
+    expect(feed.isDeleted("local")).toBe(true);
+    expect(feed.isDeleted("other")).toBe(false);
   });
 });
 

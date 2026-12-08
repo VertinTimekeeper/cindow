@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { apiErrorMessage } from "@/lib/errors";
 import {
   CHUNK_BYTES,
@@ -105,6 +105,8 @@ export function UploadForm({ categories }: { categories: Category[] }) {
   /** 接口不可用（401/403/404 或连续网络错误）：界面回退到状态文案 */
   const [jobUnavailable, setJobUnavailable] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  // 连点「发布」或按回车可能在上一次状态渲染前再次触发 submit，用同步标记挡住
+  const submittingRef = useRef(false);
 
   const inputClass =
     "h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none transition focus:border-accent";
@@ -326,6 +328,7 @@ export function UploadForm({ categories }: { categories: Category[] }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || busy) return;
     if (!file) {
       setMessage("请先选择视频文件");
       setPhase("error");
@@ -345,6 +348,7 @@ export function UploadForm({ categories }: { categories: Category[] }) {
       return;
     }
 
+    submittingRef.current = true;
     setPhase("uploading");
     setUploadProgress(0);
     setJob(null);
@@ -448,7 +452,11 @@ export function UploadForm({ categories }: { categories: Category[] }) {
       if (completing) clearResume(file);
       setPhase("error");
       setFailureSource("upload");
-      setMessage(error instanceof Error && error.message ? error.message : "上传失败，请重试");
+      const reason = error instanceof Error && error.message ? error.message : "上传失败，请重试";
+      // 未进入 complete 时续传记录仍在：提示用户重选同一文件可以接着传
+      setMessage(completing ? reason : `${reason}（重新选择同一个文件可从已上传的分片继续）`);
+    } finally {
+      submittingRef.current = false;
     }
   }
 
@@ -482,7 +490,12 @@ export function UploadForm({ categories }: { categories: Category[] }) {
           type="file"
           accept="video/mp4,video/webm,video/quicktime"
           className="sr-only"
-          onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            const picked = e.target.files?.[0] ?? null;
+            // 清空 input 的 value，否则发布成功后再选同一个文件不会触发 change
+            e.target.value = "";
+            pickFile(picked);
+          }}
           disabled={busy}
         />
         <span className="text-sm text-ink-soft">{file ? file.name : "点击选择视频文件"}</span>

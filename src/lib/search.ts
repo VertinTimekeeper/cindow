@@ -191,7 +191,9 @@ export async function getSearchResults(opts: SearchOptions): Promise<SearchResul
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 48) : 12;
 
   const cursor = decodeCursor(opts.cursor, keyword);
-  const searchText = Prisma.sql`(title_norm || ' ' || description_norm || ' ' || author_norm || ' ' || tags_norm)`;
+  // 词元匹配作用在 base CTE 里已经拼好的列上；这里若引用 norm 的内部别名，
+  // 到了 base 作用域会变成「列不存在」，关键词搜索整条 SQL 都会失败。
+  const searchText = Prisma.sql`search_text`;
   // 只有标签、没有关键词时不做词元过滤，直接按标签条件与时间排序出结果
   const tokenWhere =
     tokens.length > 0

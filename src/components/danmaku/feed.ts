@@ -19,6 +19,8 @@ export class DanmakuFeed {
   private readonly local = new Map<string, DanmakuItem>();
   private readonly inflight = new Set<number>();
   private readonly failedAt = new Map<number, number>();
+  /** 已删除的 id：分段可能已被淘汰，渲染层要单独靠这份记录撤掉在屏条目 */
+  private readonly deleted = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private revision = 0;
 
@@ -84,15 +86,18 @@ export class DanmakuFeed {
   }
 
   remove(id: string): void {
-    let changed = this.local.delete(id);
+    this.deleted.add(id);
+    this.local.delete(id);
     for (const items of this.segments.values()) {
       const index = items.findIndex((item) => item.id === id);
-      if (index >= 0) {
-        items.splice(index, 1);
-        changed = true;
-      }
+      if (index >= 0) items.splice(index, 1);
     }
-    if (changed) this.emit();
+    // 即使缓存里已经没有这条（分段被淘汰），也要通知渲染层撤掉正在飞的条目
+    this.emit();
+  }
+
+  isDeleted(id: string): boolean {
+    return this.deleted.has(id);
   }
 
   dispose(): void {
@@ -101,6 +106,7 @@ export class DanmakuFeed {
     this.local.clear();
     this.inflight.clear();
     this.failedAt.clear();
+    this.deleted.clear();
   }
 
   private load(index: number): void {

@@ -253,6 +253,18 @@ export function DanmakuLayer({
   }, [currentTime, enabled, playing, step]);
 
   useEffect(() => {
+    // 删除弹幕后缓存会立刻变化；已经飞在屏上的条目不会再次取样，
+    // 需要在这里主动撤掉，否则要等动画走完才消失。
+    const feed = feedRef.current;
+    if (feed) {
+      for (const [span, animation] of activeRef.current) {
+        const id = span.dataset.danmakuId;
+        if (!id || !feed.isDeleted(id)) continue;
+        animation.cancel();
+        span.remove();
+        activeRef.current.delete(span);
+      }
+    }
     if (enabled && revision > 0) step(true);
   }, [enabled, revision, step]);
 

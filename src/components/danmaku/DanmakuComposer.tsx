@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DANMAKU_MAX_LENGTH, danmakuTextLength, type DanmakuItem } from "@/lib/danmaku";
 import { apiErrorMessage } from "@/lib/errors";
 import { formatDuration } from "@/lib/format";
@@ -35,6 +35,14 @@ export function DanmakuComposer({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  // 只保留本次刚发出的一条：删除接口按 id 生效，更早的弹幕没有自助入口
+  const [lastSent, setLastSent] = useState<DanmakuItem | null>(null);
+  const [revoking, setRevoking] = useState(false);
+
+  // 切换视频后旧弹幕不再属于当前播放器，撤回入口要清掉
+  useEffect(() => {
+    setLastSent(null);
+  }, [videoId]);
 
   const length = danmakuTextLength(text);
   const trimmed = text.trim();
@@ -65,12 +73,33 @@ export function DanmakuComposer({
 
       getDanmakuFeed(videoId).insertLocal(data.item);
       setText("");
+      setLastSent(data.item);
       setStatus({ tone: "ok", text: `已在 ${timeLabel} 发出` });
       onSent?.(data.item);
     } catch {
       setStatus({ tone: "error", text: "网络异常，稍后再试" });
     } finally {
       setSending(false);
+    }
+  }
+
+  async function revoke() {
+    if (!lastSent || revoking) return;
+    setRevoking(true);
+    try {
+      const res = await fetch(`/api/danmaku/${encodeURIComponent(lastSent.id)}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => null)) as { message?: string } | null;
+      if (!res.ok) {
+        setStatus({ tone: "error", text: apiErrorMessage(data, "删除失败，稍后再试") });
+        return;
+      }
+      getDanmakuFeed(videoId).remove(lastSent.id);
+      setLastSent(null);
+      setStatus({ tone: "ok", text: "已删除刚发送的弹幕" });
+    } catch {
+      setStatus({ tone: "error", text: "网络异常，稍后再试" });
+    } finally {
+      setRevoking(false);
     }
   }
 
@@ -118,6 +147,17 @@ export function DanmakuComposer({
           >
             {status?.text ?? ""}
           </span>
+          {lastSent ? (
+            <button
+              type="button"
+              onClick={revoke}
+              disabled={revoking}
+              title="删除刚发送的弹幕"
+              className="ml-2 underline decoration-dotted underline-offset-2 transition hover:text-danger disabled:opacity-40"
+            >
+              {revoking ? "删除中" : "删除"}
+            </button>
+          ) : null}
         </span>
         <span className="tabular-nums">
           {length}/{DANMAKU_MAX_LENGTH}
