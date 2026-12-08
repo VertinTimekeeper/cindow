@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SearchResult } from "@/lib/search";
-import type { SearchSort } from "@/lib/search-text";
 import type { TagMode } from "@/lib/tags";
 import { CARD_GRID } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,7 +10,6 @@ import { SearchResultCard } from "./SearchResultCard";
 type Props = {
   initial: SearchResult;
   q: string;
-  sort: SearchSort;
   tags: string[];
   tagMode: TagMode;
   tokens: string[];
@@ -23,7 +21,6 @@ type Props = {
 export function SearchResults({
   initial,
   q,
-  sort,
   tags,
   tagMode,
   tokens,
@@ -35,17 +32,16 @@ export function SearchResults({
   const [cursor, setCursor] = useState<string | null>(initial.nextCursor);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  /** 服务端下发新一代首屏时 +1，用来丢弃换排序/换词后回来的旧分页 */
+  /** 服务端下发新一代首屏时 +1，用来丢弃换词/换标签后回来的旧分页 */
   const generationRef = useRef(0);
 
   const baseQuery = useMemo(() => {
     const params = new URLSearchParams();
     params.set("q", q);
-    params.set("sort", sort);
     tags.forEach((tag) => params.append("tag", tag));
     if (tagMode === "any" && tags.length > 1) params.set("tagMode", "any");
     return params.toString();
-  }, [q, sort, tags, tagMode]);
+  }, [q, tags, tagMode]);
 
   const loadMore = useCallback(async () => {
     if (!cursor || status === "loading") return;
@@ -67,7 +63,7 @@ export function SearchResults({
     }
   }, [baseQuery, cursor, status]);
 
-  // 换关键词/排序/标签后，服务端送来新的 initial：列表与游标一起重置
+  // 换关键词/标签后，服务端送来新的 initial：列表与游标一起重置
   useEffect(() => {
     generationRef.current += 1;
     setItems(initial.items);

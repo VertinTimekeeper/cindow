@@ -3,7 +3,6 @@ import { apiError } from "@/lib/errors";
 import { ok } from "@/lib/http";
 import { withRouteLog } from "@/lib/route-log";
 import { getSearchResults } from "@/lib/search";
-import { parseSearchSort } from "@/lib/search-text";
 import { parseTagState } from "@/lib/tags";
 
 /**
@@ -24,7 +23,6 @@ async function handleGET(req: Request) {
   try {
     const result = await getSearchResults({
       q: keyword,
-      sort: parseSearchSort(searchParams.get("sort")),
       tags: tagState.tags,
       tagMode: tagState.tagMode,
       cursor: searchParams.get("cursor"),

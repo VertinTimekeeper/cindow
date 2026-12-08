@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "分片上传" };
 
 /**
- * 大文件分片上传：独立的工具页，复用 /api/upload/chunk + /api/upload/complete，
- * 与投稿表单（/studio 的 UploadForm）是两条路径，互不影响。
+ * 大文件分片上传：独立的工具页，复用 /api/upload/chunk + /api/upload/complete。
+ * 与创作中心的投稿表单共用同一套分片接口，但这里只负责上传并入队，不收集元数据。
  */
 export default async function ChunkedUploadPage() {
   const viewer = await getCurrentUser();

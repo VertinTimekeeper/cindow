@@ -4,7 +4,7 @@
 > 基准：`docs/decisions.md`（台账）第 1 节 + `docs/build-checklist.md` 勾选状态；对照 `src/`、`prisma/`、`scripts/`、`deploy/`、根目录 `Caddyfile`/`Dockerfile`/`package.json`。
 > 方法：逐文件静态阅读确认，未起数据库、未跑迁移、未跑构建（因此没有 SQL 输出类证据；所有结论都给出 `文件:行`）。
 >
-> **修复进度（2026-12-08）**：A3（`videos` CHECK 迁移）、A4（chunk 0 剩余空间闸）、A5（120 分钟时长闸）、A6（主表单分片上传 + 下线整文件路由）、B6（D3 前端分片）已落地；下列原文保留为当时的核对记录。
+> **修复进度（2026-12-08）**：A3（`videos` CHECK 迁移）、A4（chunk 0 剩余空间闸）、A5（120 分钟时长闸）、A6（主表单分片上传 + 下线整文件路由）、A14（搜索固定时间倒序）、B6（D3 前端分片）已落地；下列原文保留为当时的核对记录。
 
 ## 0. 摘要
 
@@ -46,7 +46,7 @@
 
 **A13** ｜台账：删除＝立刻 `fs.rmSync` 删 `/media/{videoId}`，行置 `is_deleted`（`docs/decisions.md:36`）｜代码：`softDeleteVideo` 只改库，注释明说"不做物理删除，媒体目录清理属于运维任务"（`src/lib/deletion.ts:9-10`）；媒体要到 30 天后才由 `purge` 删（`src/lib/purge.ts`、`scripts/purge-deleted.ts:12`）｜行为不符｜需产品方裁决（立刻删 vs 保留 30 天便于恢复/审计）｜最小改法：二选一——删除接口里 `rm` 媒体目录；或台账改成"软删只改库，媒体随 30 天 hard delete 一起删"。｜证据：`src/lib/deletion.ts:9-10`、`src/app/api/videos/[id]/route.ts:106-110`。
 
-**A14** ｜台账：搜索放弃匹配度排序，纯 `(created_at, id) DESC`，不做命中置顶/权重/热榜（`docs/decisions.md:38,67`）｜代码：默认排序就是 `relevance`，并有标题 80/作者 40/标签 35/简介 20 的加权打分与 `views` 排序，前端还给了"相关度/最新/播放量"三个 Tab（`src/lib/search-text.ts:10-15`、`src/lib/search.ts:118-138,219-223`、`src/app/search/_components/SearchSortTabs.tsx:4-8`）｜行为不符（直接违反已裁决项）｜必须改代码｜最小改法：删 `relevance`/`views` 两个排序与打分表达式，`parseSearchSort` 恒返 `latest`，排序固定 `"createdAt" DESC, id DESC`。｜证据：`src/lib/search-text.ts:10-15`、`src/lib/search.ts:118-138`。
+**A14** ｜台账：搜索放弃匹配度排序，纯 `(created_at, id) DESC`，不做命中置顶/权重/热榜（`docs/decisions.md:38,67`）｜代码（2026-12-08 已修复）：已删除 `relevance`/`views` 排序、加权打分与排序切换 Tab，`getSearchResults` 固定按 `"createdAt" DESC, id DESC`，游标只带 `t/id/q`｜已修复｜不需要再改代码｜证据：`src/lib/search.ts:118-160`、`src/lib/search-text.ts:1-10`、`src/app/search/page.tsx`。
 
 **A15** ｜台账：中文检索用 `pg_trgm` 的 GIN(title, description)（`docs/decisions.md:38`）｜代码：迁移里没有 `CREATE EXTENSION pg_trgm`，也没有任何 GIN 索引；搜索走 `$queryRaw` 表达式 + `LIKE`（`src/lib/search.ts:259-296`）｜缺失｜必须改代码（迁移）｜最小改法：新增迁移 `CREATE EXTENSION IF NOT EXISTS pg_trgm;` + `CREATE INDEX ... USING gin (title gin_trgm_ops, description gin_trgm_ops)`，或经裁决改为表达式索引。｜证据：`prisma/migrations/**` 无 `trgm|gin`；`src/lib/search.ts:259`。
 

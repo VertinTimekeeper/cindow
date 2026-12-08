@@ -7,9 +7,7 @@ import {
   HALFWIDTH_CHARS,
   foldText,
   normalizeQuery,
-  parseSearchSort,
   tokenizeQuery,
-  type SearchSort,
 } from "./search-text";
 
 export type SearchTag = { name: string; slug: string };
@@ -35,7 +33,6 @@ export type SearchResult = {
 
 export type SearchOptions = {
   q: string;
-  sort?: SearchSort;
   tags?: string[];
   tagMode?: TagMode;
   cursor?: string | null;
@@ -118,115 +115,48 @@ function tokenConditions(tokens: string[], searchText: Prisma.Sql): Prisma.Sql[]
   );
 }
 
-/**
- * 相关度：标题 > 作者/标签 > 简介。
- * 标题任意一个词元命中（25）就高于简介整串命中（20），保证「标题命中权重更高」。
- */
-function scoreExpression(tokens: string[], keyword: string): Prisma.Sql {
-  const terms: Prisma.Sql[] = [];
-
-  if (keyword) {
-    const phrase = likePattern(keyword);
-    terms.push(Prisma.sql`CASE WHEN title_norm LIKE ${phrase} ESCAPE '\\' THEN 80 ELSE 0 END`);
-    terms.push(Prisma.sql`CASE WHEN author_norm LIKE ${phrase} ESCAPE '\\' THEN 40 ELSE 0 END`);
-    terms.push(Prisma.sql`CASE WHEN tags_norm LIKE ${phrase} ESCAPE '\\' THEN 35 ELSE 0 END`);
-    terms.push(Prisma.sql`CASE WHEN description_norm LIKE ${phrase} ESCAPE '\\' THEN 20 ELSE 0 END`);
-  }
-
-  for (const token of tokens) {
-    const pattern = likePattern(token);
-    terms.push(Prisma.sql`CASE WHEN title_norm LIKE ${pattern} ESCAPE '\\' THEN 25 ELSE 0 END`);
-    terms.push(Prisma.sql`CASE WHEN author_norm LIKE ${pattern} ESCAPE '\\' THEN 10 ELSE 0 END`);
-    terms.push(Prisma.sql`CASE WHEN tags_norm LIKE ${pattern} ESCAPE '\\' THEN 10 ELSE 0 END`);
-    terms.push(Prisma.sql`CASE WHEN description_norm LIKE ${pattern} ESCAPE '\\' THEN 5 ELSE 0 END`);
-  }
-
-  return terms.length > 0 ? Prisma.join(terms, " + ") : Prisma.sql`0`;
-}
-
 type CursorPayload = {
   t: string;
   id: string;
-  /** latest | views | relevance；旧游标没有这个字段 */
-  o?: SearchSort;
   /** 归一化后的关键词，换词后旧游标直接作废 */
   q?: string;
-  /** 相关度游标用的分数 */
-  s?: number;
-  /** 播放量游标用的计数 */
-  v?: number;
 };
 
-type RankedRow = {
+type SearchRow = {
   id: string;
   createdAt: Date;
-  viewCount: number;
-  score: number | bigint;
 };
 
-function encodeCursor(row: RankedRow, sort: SearchSort, keyword: string): string {
+function encodeCursor(row: SearchRow, keyword: string): string {
   const payload: CursorPayload = {
     t: row.createdAt.toISOString(),
     id: row.id,
-    o: sort,
     q: keyword,
   };
-  if (sort === "relevance") payload.s = Number(row.score);
-  if (sort === "views") payload.v = Number(row.viewCount);
   return Buffer.from(JSON.stringify(payload)).toString("base64url");
 }
 
 /**
- * 游标必须与「排序 + 关键词」绑定：换排序或换词后，旧游标指向另一套结果集，
- * 继续翻页会漏行/错位，所以这里直接判为无效并回到第一页。
- * 旧版 (createdAt, id) 游标只在「最新」排序下安全兼容。
+ * 游标与关键词绑定：换词后旧游标指向另一套结果集，继续翻页会漏行/错位，
+ * 因此直接判为无效并回到第一页。
  */
-function decodeCursor(
-  raw: string | null | undefined,
-  sort: SearchSort,
-  keyword: string,
-): CursorPayload | null {
+function decodeCursor(raw: string | null | undefined, keyword: string): CursorPayload | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<CursorPayload>;
     if (typeof parsed.id !== "string" || typeof parsed.t !== "string") return null;
     if (Number.isNaN(Date.parse(parsed.t))) return null;
-
-    if (parsed.o !== undefined && parsed.o !== sort) return null;
-    if (parsed.o === undefined && sort !== "latest") return null;
     if (parsed.q !== undefined && parsed.q !== keyword) return null;
-    if (sort === "relevance" && typeof parsed.s !== "number") return null;
-    if (sort === "views" && typeof parsed.v !== "number") return null;
-
     return parsed as CursorPayload;
   } catch {
     return null;
   }
 }
 
-function cursorWhere(cursor: CursorPayload | null, sort: SearchSort): Prisma.Sql {
+function cursorWhere(cursor: CursorPayload | null): Prisma.Sql {
   if (!cursor) return Prisma.empty;
   const at = new Date(cursor.t);
-
-  if (sort === "latest") {
-    return Prisma.sql`WHERE ("createdAt", id) < (${at}, ${cursor.id})`;
-  }
-  if (sort === "views") {
-    return Prisma.sql`WHERE (
-      "viewCount" < ${cursor.v}
-      OR ("viewCount" = ${cursor.v} AND ("createdAt" < ${at} OR ("createdAt" = ${at} AND id < ${cursor.id})))
-    )`;
-  }
-  return Prisma.sql`WHERE (
-    score < ${cursor.s}
-    OR (score = ${cursor.s} AND ("createdAt" < ${at} OR ("createdAt" = ${at} AND id < ${cursor.id})))
-  )`;
-}
-
-function orderBySql(sort: SearchSort): Prisma.Sql {
-  if (sort === "views") return Prisma.sql`"viewCount" DESC, "createdAt" DESC, id DESC`;
-  if (sort === "relevance") return Prisma.sql`score DESC, "createdAt" DESC, id DESC`;
-  return Prisma.sql`"createdAt" DESC, id DESC`;
+  return Prisma.sql`WHERE ("createdAt", id) < (${at}, ${cursor.id})`;
 }
 
 function normalizeTags(tags: string[] | undefined): string[] {
@@ -245,14 +175,12 @@ function normalizeTags(tags: string[] | undefined): string[] {
 /**
  * 搜索主体。
  *
- * 一次查询内完成：归一化列 → 关键词词元匹配 → 相关度打分 → 排序/游标分页。
+ * 一次查询内完成：归一化列 → 关键词词元匹配 → 按 (createdAt, id) 倒序分页。
  * 关键词与标签都在同一层过滤，标签的 all/any 语义沿用 tags.ts 的约定。
  */
 export async function getSearchResults(opts: SearchOptions): Promise<SearchResult> {
   const keyword = normalizeQuery(opts.q);
   const tokens = tokenizeQuery(keyword);
-
-  const sort = parseSearchSort(opts.sort);
   const tags = normalizeTags(opts.tags);
 
   // 关键词与标签至少要有一个：前者为空串、后者为空数组时，结果没有意义
@@ -262,21 +190,19 @@ export async function getSearchResults(opts: SearchOptions): Promise<SearchResul
   const rawLimit = Number(opts.limit ?? 12);
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 48) : 12;
 
-  const cursor = decodeCursor(opts.cursor, sort, keyword);
-  const score = sort === "relevance" ? scoreExpression(tokens, keyword) : Prisma.sql`0`;
+  const cursor = decodeCursor(opts.cursor, keyword);
   const searchText = Prisma.sql`(title_norm || ' ' || description_norm || ' ' || author_norm || ' ' || tags_norm)`;
-  // 只有标签、没有关键词时不做词元过滤，直接按标签条件与排序出结果
+  // 只有标签、没有关键词时不做词元过滤，直接按标签条件与时间排序出结果
   const tokenWhere =
     tokens.length > 0
       ? Prisma.sql`WHERE ${Prisma.join(tokenConditions(tokens, searchText), " AND ")}`
       : Prisma.empty;
 
-  const rows = await prisma.$queryRaw<RankedRow[]>(Prisma.sql`
+  const rows = await prisma.$queryRaw<SearchRow[]>(Prisma.sql`
     WITH norm AS MATERIALIZED (
       SELECT
         v.id,
         v."createdAt",
-        v."viewCount",
         ${TITLE_NORM} AS title_norm,
         ${DESCRIPTION_NORM} AS description_norm,
         ${AUTHOR_NORM} AS author_norm,
@@ -291,23 +217,18 @@ export async function getSearchResults(opts: SearchOptions): Promise<SearchResul
       SELECT
         id,
         "createdAt",
-        "viewCount",
-        title_norm,
-        description_norm,
-        author_norm,
-        tags_norm,
         (title_norm || ' ' || description_norm || ' ' || author_norm || ' ' || tags_norm) AS search_text
       FROM norm
     ),
     matched AS (
-      SELECT id, "createdAt", "viewCount", (${score}) AS score
+      SELECT id, "createdAt"
       FROM base
       ${tokenWhere}
     )
-    SELECT id, "createdAt", "viewCount", score
+    SELECT id, "createdAt"
     FROM matched
-    ${cursorWhere(cursor, sort)}
-    ORDER BY ${orderBySql(sort)}
+    ${cursorWhere(cursor)}
+    ORDER BY "createdAt" DESC, id DESC
     LIMIT ${limit + 1}
   `);
 
@@ -346,7 +267,7 @@ export async function getSearchResults(opts: SearchOptions): Promise<SearchResul
   const last = page[page.length - 1];
   return {
     items,
-    nextCursor: hasMore ? encodeCursor(last, sort, keyword) : null,
+    nextCursor: hasMore ? encodeCursor(last, keyword) : null,
   };
 }
 

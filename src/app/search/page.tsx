@@ -4,26 +4,17 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getCategories } from "@/lib/queries";
 import { getPopularSearchTags, getSearchResults, getSearchTagFacets } from "@/lib/search";
-import { parseSearchSort, suggestKeywords, tokenizeQuery, type SearchSort } from "@/lib/search-text";
+import { suggestKeywords, tokenizeQuery } from "@/lib/search-text";
 import { hrefWithParams, parseTagState, type TagFacet } from "@/lib/tags";
 import { BrowseShell } from "@/components/BrowseShell";
 import { TagFilter } from "@/components/feed/TagFilter";
 import { Icon } from "@/components/icons/Icon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchResults } from "./_components/SearchResults";
-import { SearchSortTabs } from "./_components/SearchSortTabs";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "搜索" };
-
-const SORT_LABEL: Record<SearchSort, string> = {
-  relevance: "相关度",
-  latest: "最新",
-  views: "播放量",
-};
-
-const SORT_OPTIONS: SearchSort[] = ["relevance", "latest", "views"];
 
 function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -51,7 +42,6 @@ export default async function SearchPage({
   const keyword = firstValue(rawSearch.q)?.trim() ?? "";
   const tokens = tokenizeQuery(keyword);
   const hasQuery = tokens.length > 0;
-  const sort = parseSearchSort(firstValue(rawSearch.sort));
 
   // 标签状态只从 URL 读；服务端据此查库，刷新与分享链接都能还原同一结果
   const tagState = parseTagState(rawSearch);
@@ -65,7 +55,6 @@ export default async function SearchPage({
     if (keyword) next.set("q", keyword);
     for (const tag of tagState.tags) next.append("tag", tag);
     if (tagState.tagMode === "any") next.set("tagMode", "any");
-    if (sort !== "relevance") next.set("sort", sort);
     redirect(`/login?next=${encodeURIComponent(hrefWithParams("/search", next))}`);
   }
 
@@ -74,7 +63,6 @@ export default async function SearchPage({
     active
       ? getSearchResults({
           q: keyword,
-          sort,
           tags: tagState.tags,
           tagMode: tagState.tagMode,
           limit: 12,
@@ -87,21 +75,8 @@ export default async function SearchPage({
   const needsDiscovery = !active || result.items.length === 0;
   const popularTags = needsDiscovery ? await getPopularSearchTags(8) : [];
 
-  const sortHrefs = Object.fromEntries(
-    SORT_OPTIONS.map((option) => {
-      const params = new URLSearchParams();
-      if (keyword) params.set("q", keyword);
-      for (const tag of tagState.tags) params.append("tag", tag);
-      if (tagState.tagMode === "any" && tagState.tags.length > 1) params.set("tagMode", "any");
-      if (option !== "relevance") params.set("sort", option);
-      // 不放 cursor：换排序必须从第一页重新开始
-      return [option, hrefWithParams("/search", params)];
-    }),
-  ) as Record<SearchSort, string>;
-
   const clearParams = new URLSearchParams();
   if (keyword) clearParams.set("q", keyword);
-  if (sort !== "relevance") clearParams.set("sort", sort);
   const clearHref = hrefWithParams("/search", clearParams);
 
   const suggestions = suggestKeywords(keyword);
@@ -180,16 +155,14 @@ export default async function SearchPage({
           <span className="title-rule mt-2" aria-hidden="true" />
           <p className="mt-2 text-xs text-muted">
             {keyword
-              ? `匹配标题、简介、作者名与标签，按${SORT_LABEL[sort]}排序${
+              ? `匹配标题、简介、作者名与标签，按发布时间倒序${
                   result.items.length ? "" : "，没有命中"
                 }`
               : filtering
-                ? `只看所选标签下的视频，按${SORT_LABEL[sort]}排序`
+                ? "只看所选标签下的视频，按发布时间倒序"
                 : "在上方搜索框输入关键词，支持标题、简介、作者名与标签"}
           </p>
         </div>
-
-        {active && <SearchSortTabs current={sort} hrefs={sortHrefs} />}
       </div>
 
       {active ? (
@@ -198,7 +171,6 @@ export default async function SearchPage({
           <SearchResults
             initial={result}
             q={keyword}
-            sort={sort}
             tags={tagState.tags}
             tagMode={tagState.tagMode}
             tokens={tokens}

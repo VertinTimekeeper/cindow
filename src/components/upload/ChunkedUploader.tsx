@@ -672,7 +672,7 @@ export function ChunkedUploader() {
         <h2 className="text-lg font-semibold">选择文件</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
           按 8MB 切片，<code className="font-mono">X-Total-Chunks</code> 取{" "}
-          <code className="font-mono">ceil(文件大小 / 8MB)</code>，最后一片是余量。与投稿表单是两条独立路径。
+          <code className="font-mono">ceil(文件大小 / 8MB)</code>，最后一片是余量。与投稿表单共用同一套分片接口。
           单文件上限 2GB，时长上限 {formatDuration(MAX_VIDEO_DURATION_SEC)}。
         </p>
 

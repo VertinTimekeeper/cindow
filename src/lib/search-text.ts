@@ -2,17 +2,12 @@
  * 搜索的纯文本层：归一化、分词与高亮。
  *
  * 这里刻意不依赖 Prisma / Node API，客户端组件可以直接复用同一套规则：
- * - 数据库侧与服务端排序用 `foldText` 的同一张全角→半角映射；
+ * - 数据库侧用 `foldText` 的同一张全角→半角映射；
  * - 高亮用「归一化后的索引 == 原字符串索引」这一约定，切分时不引入 HTML，
  *   因此不需要 dangerouslySetInnerHTML。
+ *
+ * 排序由台账固定为 `(createdAt, id) DESC`，不提供相关度/播放量排序。
  */
-
-export const SEARCH_SORTS = ["relevance", "latest", "views"] as const;
-export type SearchSort = (typeof SEARCH_SORTS)[number];
-
-export function parseSearchSort(value: string | null | undefined): SearchSort {
-  return value === "latest" || value === "views" ? value : "relevance";
-}
 
 /** 一次最多参与匹配的词元；超出部分丢弃，避免 SQL 条件无限膨胀 */
 export const MAX_QUERY_TOKENS = 8;
