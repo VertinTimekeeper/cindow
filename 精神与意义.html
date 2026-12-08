@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>精神与意义</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--danger:#e8463a;--danger-soft:#fdeceb;
+    --radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.8;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:820px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);margin:0 0 28px;}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px;}
+  .toc a{font-size:12px;color:var(--text-muted);text-decoration:none;border:1px solid var(--border);background:var(--surface);padding:5px 11px;border-radius:999px;}
+  .toc a:hover{border-color:var(--brand);color:var(--brand);}
+  section{margin-bottom:36px;}
+  h2{font-size:19px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sec-desc{font-size:13px;color:var(--text-muted);margin:0 0 16px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:12px;}
+  .card h3{font-size:14px;font-weight:600;margin:0 0 6px;}
+  .card p{font-size:13.5px;color:var(--text-muted);margin:0;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .principle{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;margin-bottom:28px;}
+  .principle p{margin:0 0 8px;font-size:14px;}
+  .principle p:last-child{margin-bottom:0;}
+  .principle b{color:var(--brand);}
+  .danger{border:1px solid var(--danger);background:var(--danger-soft);border-radius:var(--radius-card);padding:18px 20px;}
+  .danger h3{color:var(--danger);font-size:14px;margin:0 0 8px;}
+  .danger ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--text);}
+  .danger li{margin-bottom:4px;}
+  .checklist{list-style:none;padding:0;margin:0;}
+  .checklist li{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:8px;font-size:13.5px;}
+  .quiz{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;}
+  .quiz p{margin:0 0 10px;font-size:14px;}
+  .quiz p:last-child{margin-bottom:0;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:32px;}
+  @media (max-width:640px){
+    .wrap{padding:26px 14px 60px;}
+    h1{font-size:24px;}
+    .grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">MEANING &amp; SPIRIT</p>
+  <h1>精神与意义</h1>
+  <p class="lead">你可以把每一步都走对，却依然觉得空。意义不是成功后的奖品，而是走路时脚下的方向。</p>
+
+  <nav class="toc">
+    <a href="#why">为什么重要</a>
+    <a href="#source">意义从哪来</a>
+    <a href="#goal">目标与意义</a>
+    <a href="#values">价值观排序</a>
+    <a href="#compare">对抗比较</a>
+    <a href="#middle">内卷与躺平之间</a>
+    <a href="#ordinary">接受平凡</a>
+    <a href="#daily">日常实践</a>
+    <a href="#lost">迷茫期</a>
+    <a href="#wrong">误区</a>
+    <a href="#action">行动清单</a>
+    <a href="#quiz">自检</a>
+  </nav>
+
+  <section id="why">
+    <h2>为什么这题在十年里最重要</h2>
+    <div class="principle">
+      <p><b>空心病</b>：成绩不错、路径正确，却不知道为什么要这样活。</p>
+      <p><b>比较焦虑</b>：把自己的人生进度，挂在别人的时间表上。</p>
+      <p><b>两种极端</b>：内卷是无意义的竞争，躺平是放弃选择。中间还有第三条路。</p>
+    </div>
+  </section>
+
+  <section id="source">
+    <h2>意义从哪来：三个来源</h2>
+    <p class="sec-desc">心理学家弗兰克尔认为，意义主要来自三个方向。</p>
+    <div class="card"><h3>创造</h3><p>做出一件属于你的东西：一段代码、一篇论文、一个作品、一份事业。不必宏大，但要真实完成。</p></div>
+    <div class="card"><h3>体验</h3><p>爱一个人、看一次日出、读一本好书、投入一项爱好。意义也可以来自“经历过”。</p></div>
+    <div class="card"><h3>态度</h3><p>面对无法改变的处境时，你选择怎么回应。这是最后也最自由的一种意义来源。</p></div>
+    <div class="card"><h3>关键</h3><p>意义不是“找到”的，是“建构”的。它来自你持续的选择，而不是某天的顿悟。</p></div>
+  </section>
+
+  <section id="goal">
+    <h2>目标与意义，不是一回事</h2>
+    <div class="card"><h3>目标是终点</h3><p>考研上岸、拿到 offer、存到第一个十万。达成后会短暂快乐，然后空。</p></div>
+    <div class="card"><h3>意义是方向</h3><p>你想成为什么样的人、想解决什么问题、想和谁一起生活。它不会“完成”。</p></div>
+    <div class="card"><h3>组合方式</h3><p>用目标推进，用意义校准。每隔一段时间问：我追的这个目标，还在服务我想要的生活吗？</p></div>
+  </section>
+
+  <section id="values">
+    <h2>价值观排序：先知道自己要什么</h2>
+    <p class="sec-desc">从下面选出最重要的五个，再排序。冲突时，它就是你的决策依据。</p>
+    <div class="grid">
+      <div class="card"><h3>常见选项</h3><p>健康、自由、亲密关系、成就、安全、贡献、好奇、创造、稳定、被认可、家庭、财富。</p></div>
+      <div class="card"><h3>怎么用</h3><p>当两个选择难分时，问哪个更符合你排在前两位的价值观。答案通常就出来了。</p></div>
+      <div class="card"><h3>会变</h3><p>20 岁和 28 岁的排序可能不同。每年重做一次，不必羞于改变。</p></div>
+      <div class="card"><h3>别抄别人的</h3><p>父母、同学、网红的排序不是你的。抄来的价值观，撑不过一次真正的困难。</p></div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2>对抗比较：拆掉别人的时间表</h2>
+    <div class="card"><h3>社会时钟不是法律</h3><p>“22 岁毕业、25 岁稳定、28 岁结婚、30 岁买房”只是平均值，不是必须完成的清单。</p></div>
+    <div class="card"><h3>社交媒体是剪辑版</h3><p>你看到的是别人精选的高光，看不到加班、争吵、负债和失眠。拿自己的全片比别人的预告，必输。</p></div>
+    <div class="card"><h3>和过去的自己比</h3><p>唯一公平的参照系是去年的你。进步可以慢，但要能看见。</p></div>
+    <div class="card"><h3>减少输入</h3><p>取关让你焦虑的账号，关掉不必要的通知。你的注意力，决定你的情绪基线。</p></div>
+  </section>
+
+  <section id="middle">
+    <h2>内卷与躺平之间：第三条路</h2>
+    <div class="card"><h3>内卷</h3><p>为了赢过身边人而投入，投入本身不产生新价值。赢了也空。</p></div>
+    <div class="card"><h3>躺平</h3><p>用放弃来保护自己。短期舒服，长期会失去选择权。</p></div>
+    <div class="card"><h3>第三条路：有选择地投入</h3><p>想清楚哪几件事对你真正重要，把力气集中在那里；其余的事，做到及格就好。</p></div>
+    <div class="card"><h3>判断标准</h3><p>这件事三年后还重要吗？如果没有别人看见，我还愿意做吗？两个都“是”，才值得全力。</p></div>
+  </section>
+
+  <section id="ordinary">
+    <h2>接受平凡，不等于放弃努力</h2>
+    <div class="card"><h3>大多数人是普通人</h3><p>这不是失败，是统计事实。接受它，反而能放下“必须非凡”的执念。</p></div>
+    <div class="card"><h3>平凡生活也可以有意义</h3><p>把一份工作做好、把一段关系经营好、把身体照顾好，本身就是成就。</p></div>
+    <div class="card"><h3>放下“证明自己”</h3><p>当你不再需要向谁证明，才可能真正开始做想做的事。</p></div>
+    <div class="card"><h3>但仍然努力</h3><p>接受平凡是心态，不是行动。你依然可以认真、精进、创造，只是不再用结果定义自己。</p></div>
+  </section>
+
+  <section id="daily">
+    <h2>意义感的日常实践</h2>
+    <div class="grid">
+      <div class="card"><h3>每周</h3><p>一次不看手机的深度对话；一次独处散步。</p></div>
+      <div class="card"><h3>每月</h3><p>完成一个小作品；帮助一个人；读一本非功利书。</p></div>
+      <div class="card"><h3>每季度</h3><p>一次自然或旅行；一次价值观复盘。</p></div>
+      <div class="card"><h3>每年</h3><p>写一封给一年后自己的信，回看去年那封。</p></div>
+    </div>
+  </section>
+
+  <section id="lost">
+    <h2>迷茫期怎么办</h2>
+    <div class="card"><h3>允许迷茫</h3><p>20 多岁不知道自己要什么，是正常的。迷茫不是故障，是探索的信号。</p></div>
+    <div class="card"><h3>别急着找“一生使命”</h3><p>大多数人不是先找到使命再行动，而是行动久了，使命才浮现。</p></div>
+    <div class="card"><h3>小步试错</h3><p>用实习、社团、项目、课程去试，而不是在脑子里空想。行动会给你真实的反馈。</p></div>
+    <div class="card"><h3>先做能做的事</h3><p>整理房间、跑一次步、完成一次作业。秩序感会一点点把方向感带回来。</p></div>
+  </section>
+
+  <section id="wrong">
+    <h2>常见误区</h2>
+    <div class="danger">
+      <h3>这些想法会让你越走越空</h3>
+      <ul>
+        <li>把“成功”完全外包给别人的评价。</li>
+        <li>认为必须先找到意义，才配开始行动。</li>
+        <li>用忙碌填满时间，逃避真正的问题。</li>
+        <li>把躺平当成通透，把内卷当成上进。</li>
+        <li>长期无意义感、失眠、想消失，却独自硬扛。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="action">
+    <h2>行动清单</h2>
+    <ul class="checklist">
+      <li>写下你的五个价值观并排序。</li>
+      <li>取关三个让你焦虑的账号。</li>
+      <li>每周安排一次不看手机的深度对话。</li>
+      <li>每月完成一个小作品，并记录下来。</li>
+      <li>写一封给一年后自己的信。</li>
+      <li>如果持续无意义感超过两周，预约心理咨询。</li>
+    </ul>
+  </section>
+
+  <section id="quiz">
+    <h2>自检：五个问题</h2>
+    <div class="quiz">
+      <p>1. 如果没有人知道我做的事，我还愿意做吗？</p>
+      <p>2. 我现在追的目标，是我想要的，还是别人期待的？</p>
+      <p>3. 我上一次感到“活着真好”是什么时候？</p>
+      <p>4. 我的时间，有多少花在真正重要的事上？</p>
+      <p>5. 如果这辈子就是普通的一生，我能接受吗？</p>
+    </div>
+  </section>
+
+  <footer>意义不在终点等你 · 它藏在你每天的选择里</footer>
+</div>
+</body>
+</html>
