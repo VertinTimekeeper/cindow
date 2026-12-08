@@ -208,14 +208,18 @@ export async function deleteComment(opts: {
     if (opts.via === "self" && comment.userId !== opts.actorId) return { status: "forbidden" };
     if (comment.deletedAt !== null) return { status: "already_deleted", videoId: comment.videoId };
 
-    const replyCount = await tx.comment.count({ where: { parentId: comment.id } });
     const role = opts.via === "admin" ? "ADMIN" : "SELF";
 
-    if (replyCount === 0) {
-      const removed = await tx.comment.deleteMany({
-        where: { id: comment.id, deletedAt: null },
-      });
-      if (removed.count === 0) return { status: "already_deleted", videoId: comment.videoId };
+    // 硬删与「是否有回复」放进同一条 DELETE（Prisma 的 replies.none → NOT EXISTS），
+    // 避免先 count 再删的窗口里新增回复被 ON DELETE CASCADE 一起带走。
+    // 删不到时只有两种可能：已有回复，或已被并发删除；前者回退为墓碑。
+    const removed = await tx.comment.deleteMany({
+      where: { id: comment.id, deletedAt: null, replies: { none: {} } },
+    });
+
+    let mode: "hard" | "tombstone";
+    if (removed.count > 0) {
+      mode = "hard";
     } else {
       const updated = await tx.comment.updateMany({
         where: { id: comment.id, deletedAt: null },
@@ -227,6 +231,7 @@ export async function deleteComment(opts: {
         },
       });
       if (updated.count === 0) return { status: "already_deleted", videoId: comment.videoId };
+      mode = "tombstone";
     }
 
     // 计数可能因历史脏数据偏小，条件更新保证不会减成负数
@@ -237,7 +242,7 @@ export async function deleteComment(opts: {
 
     return {
       status: "deleted" as const,
-      mode: replyCount === 0 ? ("hard" as const) : ("tombstone" as const),
+      mode,
       videoId: comment.videoId,
     };
   });

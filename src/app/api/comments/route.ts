@@ -139,14 +139,22 @@ async function handlePOST(req: Request) {
     );
   }
 
-  // 评论写入与计数自增放在同一笔批量事务里，避免出现「有评论但计数没涨」
-  const [created] = await prisma.$transaction([
-    prisma.comment.create({
-      data: { videoId, userId: user.id, content, parentId },
-      include: { user: { select: USER_SELECT } },
-    }),
-    prisma.video.update({ where: { id: videoId }, data: { commentCount: { increment: 1 } } }),
-  ]);
+  // 评论写入与计数自增放在同一笔批量事务里，避免出现「有评论但计数没涨」。
+  // 检查 parent 与真正插入之间父评论可能被硬删，外键冲突（P2003）按「父评论已删除」返回。
+  const created = await prisma
+    .$transaction([
+      prisma.comment.create({
+        data: { videoId, userId: user.id, content, parentId },
+        include: { user: { select: USER_SELECT } },
+      }),
+      prisma.video.update({ where: { id: videoId }, data: { commentCount: { increment: 1 } } }),
+    ])
+    .then(([row]) => row)
+    .catch((error) => {
+      if ((error as { code?: string }).code === "P2003") return null;
+      throw error;
+    });
+  if (!created) return apiError(400, "PARENT_DELETED", "该评论已删除，无法回复");
 
   // 评论已落库；通知是旁路：回复通知给被回复者，根评论通知给视频作者。
   // 自己评论自己的内容由 notifySafely 内部拦掉，通知写失败也只记日志。
