@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>科技产品选购框架</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--danger:#e8463a;--danger-soft:#fdeceb;
+    --radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.8;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:860px;margin:0 auto;padding:40px 20px 80px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);margin:0 0 28px;}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px;}
+  .toc a{font-size:12px;color:var(--text-muted);text-decoration:none;border:1px solid var(--border);background:var(--surface);padding:5px 11px;border-radius:999px;}
+  .toc a:hover{border-color:var(--brand);color:var(--brand);}
+  section{margin-bottom:36px;}
+  h2{font-size:19px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em;}
+  .sec-desc{font-size:13px;color:var(--text-muted);margin:0 0 16px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:12px;}
+  .card h3{font-size:14px;font-weight:600;margin:0 0 6px;}
+  .card p{font-size:13.5px;color:var(--text-muted);margin:0;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .principle{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;margin-bottom:28px;}
+  .principle p{margin:0 0 8px;font-size:14px;}
+  .principle p:last-child{margin-bottom:0;}
+  .principle b{color:var(--brand);}
+  table.data{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow);font-size:13px;}
+  table.data th,table.data td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top;}
+  table.data th{font-weight:500;color:var(--text-muted);font-size:12px;background:var(--surface-muted);}
+  table.data tr:last-child td{border-bottom:none;}
+  .danger{border:1px solid var(--danger);background:var(--danger-soft);border-radius:var(--radius-card);padding:18px 20px;}
+  .danger h3{color:var(--danger);font-size:14px;margin:0 0 8px;}
+  .danger ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--text);}
+  .danger li{margin-bottom:4px;}
+  .checklist{list-style:none;padding:0;margin:0;}
+  .checklist li{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:8px;font-size:13.5px;}
+  .quiz{background:var(--brand-soft);border-radius:var(--radius-card);padding:20px 22px;}
+  .quiz p{margin:0 0 10px;font-size:14px;}
+  .quiz p:last-child{margin-bottom:0;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:32px;}
+  @media (max-width:640px){
+    .wrap{padding:26px 14px 60px;}
+    h1{font-size:24px;}
+    .grid{grid-template-columns:1fr;}
+    table.data{font-size:12px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">TECH BUYING FRAMEWORK</p>
+  <h1>科技产品选购框架</h1>
+  <p class="lead">手机、平板、耳机、显示器，品类不同，判断方法相同：先需求，再预算，最后用实测验证。</p>
+
+  <nav class="toc">
+    <a href="#method">四步法</a>
+    <a href="#phone">手机</a>
+    <a href="#tablet">平板</a>
+    <a href="#audio">耳机</a>
+    <a href="#monitor">显示器</a>
+    <a href="#research">验证方法</a>
+    <a href="#used">二手验机</a>
+    <a href="#wrong">误区</a>
+    <a href="#action">行动清单</a>
+    <a href="#quiz">自检</a>
+  </nav>
+
+  <section id="method">
+    <h2>通用四步法</h2>
+    <div class="principle">
+      <p><b>1. 需求</b>：写下最常用的三个场景，以及你最不能忍的一点。</p>
+      <p><b>2. 预算</b>：定上限，并明确“超多少就不买”。</p>
+      <p><b>3. 候选</b>：只留三个，分别写清取舍。</p>
+      <p><b>4. 验证</b>：看独立实测、历史价格、售后政策，再下单。</p>
+    </div>
+  </section>
+
+  <section id="phone">
+    <h2>手机：参数之外看三件事</h2>
+    <div class="card"><h3>系统更新年限</h3><p>决定这台机器能用多久。更新支持越长，越不容易被淘汰。</p></div>
+    <div class="card"><h3>屏幕素质</h3><p>看分辨率、刷新率、峰值亮度、调光方式。长时间看文档，护眼比跑分重要。</p></div>
+    <div class="card"><h3>续航与重量</h3><p>电池容量和充电功率要一起看；超过 220g 的手机，长期单手握持会累。</p></div>
+    <table class="data" style="margin-top:12px;">
+      <thead><tr><th>价位</th><th>适合</th><th>重点</th></tr></thead>
+      <tbody>
+        <tr><td>1500–2500</td><td>日常使用、备用机</td><td>续航、系统流畅、更新支持</td></tr>
+        <tr><td>2500–4000</td><td>学生主力机</td><td>屏幕、性能、影像均衡</td></tr>
+        <tr><td>4000–6000</td><td>旗舰体验</td><td>影像、屏幕、做工、生态</td></tr>
+        <tr><td>6000+</td><td>特定需求</td><td>折叠、影像旗舰、生态绑定</td></tr>
+      </tbody>
+    </table>
+    <p class="sec-desc" style="margin-top:10px;">像素数不等于画质，传感器尺寸和算法更关键；跑分不等于流畅，系统调校和内存管理更重要。</p>
+  </section>
+
+  <section id="tablet">
+    <h2>平板：先问自己用来做什么</h2>
+    <div class="card"><h3>记笔记 / 看 PDF</h3><p>手写笔延迟、屏幕贴合、笔记软件生态最关键。数学专业大量公式，手写体验比性能重要。</p></div>
+    <div class="card"><h3>画画</h3><p>看压感级别、笔尖手感、色准和软件生态。iPad 在这一块仍有优势。</p></div>
+    <div class="card"><h3>娱乐 / 网课</h3><p>屏幕比例、扬声器、续航优先，性能中端即可。</p></div>
+    <div class="card"><h3>替代笔记本</h3><p>除非明确需要触控和手写，否则同价位笔记本的生产力更高。</p></div>
+    <p class="sec-desc" style="margin-top:8px;">iPad 的优势是生态与手写体验，安卓平板的优势是价格与开放性。先选软件，再选设备。</p>
+  </section>
+
+  <section id="audio">
+    <h2>耳机：佩戴和场景优先</h2>
+    <table class="data">
+      <thead><tr><th>类型</th><th>适合</th><th>注意</th></tr></thead>
+      <tbody>
+        <tr><td>头戴式</td><td>宿舍、图书馆长时间使用</td><td>重量、夹头、夏天闷热</td></tr>
+        <tr><td>入耳式有线</td><td>音质、低延迟</td><td>线材、耳塞舒适度</td></tr>
+        <tr><td>TWS 真无线</td><td>通勤、运动</td><td>延迟、续航、丢失风险</td></tr>
+        <tr><td>降噪耳机</td><td>嘈杂环境学习</td><td>降噪深度、耳压感</td></tr>
+      </tbody>
+    </table>
+    <div class="card" style="margin-top:12px;"><h3>看什么</h3><p>佩戴舒适度 &gt; 降噪 &gt; 续航 &gt; 音质 &gt; 参数。“Hi-Res”认证和单元尺寸，不等于你喜欢的声音。</p></div>
+  </section>
+
+  <section id="monitor">
+    <h2>显示器：面板与用途匹配</h2>
+    <div class="card"><h3>IPS</h3><p>色彩和可视角度好，适合办公、编程、设计。对比度一般。</p></div>
+    <div class="card"><h3>VA</h3><p>对比度高，适合看剧和暗场，但响应速度偏慢，快速游戏可能有拖影。</p></div>
+    <div class="card"><h3>OLED</h3><p>对比度和响应最好，但价格高，长期静态界面有烧屏风险。</p></div>
+    <div class="card"><h3>参数优先级</h3><p>分辨率 → 尺寸 → 面板 → 刷新率 → 色域 → 接口 → 支架。别只看刷新率。</p></div>
+  </section>
+
+  <section id="research">
+    <h2>验证方法：把宣传变成证据</h2>
+    <div class="card"><h3>找独立实测</h3><p>看亮度、色准、频闪、温度、噪音、续航的实测数据，而不是商品页的形容词。</p></div>
+    <div class="card"><h3>查历史价格</h3><p>至少看三个月曲线，避开大促前先涨后降。</p></div>
+    <div class="card"><h3>读差评</h3><p>重点找“用了三个月后”的问题：发热、断连、屏幕坏点、售后扯皮。</p></div>
+    <div class="card"><h3>确认售后</h3><p>保修年限、是否上门、是否支持个人送保、退换货规则。</p></div>
+  </section>
+
+  <section id="used">
+    <h2>二手验机</h2>
+    <div class="card"><h3>手机</h3><p>查电池健康、屏幕原装、维修记录、激活锁；当面验机，确认能正常插卡、拍照、充电。</p></div>
+    <div class="card"><h3>平板</h3><p>检查屏幕坏点与漏光、手写笔是否原装、电池循环、账号是否退出。</p></div>
+    <div class="card"><h3>耳机</h3><p>入耳式注意卫生，尽量换新耳塞；测试左右声道、降噪、续航和连接稳定性。</p></div>
+    <div class="card"><h3>一条原则</h3><p>二手省下的钱，要能覆盖潜在维修成本。差价不够大，就买新的。</p></div>
+  </section>
+
+  <section id="wrong">
+    <h2>常见误区</h2>
+    <div class="danger">
+      <h3>这些判断方式容易踩坑</h3>
+      <ul>
+        <li>只看像素、跑分、单元尺寸等单一参数。</li>
+        <li>把“Hi-Res”“电竞级”等标签当成质量保证。</li>
+        <li>为了首发新品支付明显溢价。</li>
+        <li>忽略系统更新年限，手机两年就卡。</li>
+        <li>平板买来想替代笔记本，结果生产力不足。</li>
+        <li>二手只看价格，不验电池、屏幕和账号。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="action">
+    <h2>行动清单</h2>
+    <ul class="checklist">
+      <li>写下三个使用场景和一个“最不能忍”。</li>
+      <li>定预算上限，写清超多少就放弃。</li>
+      <li>列三个候选，各写一条取舍。</li>
+      <li>每个候选找两个独立实测。</li>
+      <li>查三个月历史价格。</li>
+      <li>确认保修与退换规则。</li>
+      <li>二手交易坚持当面验机。</li>
+    </ul>
+  </section>
+
+  <section id="quiz">
+    <h2>自检：五个问题</h2>
+    <div class="quiz">
+      <p>1. 我买它，是为了解决什么问题？</p>
+      <p>2. 这个参数，真的会影响我的日常使用吗？</p>
+      <p>3. 同价位有没有更适合我场景的选择？</p>
+      <p>4. 我看的是实测，还是广告？</p>
+      <p>5. 如果一年后它坏了，我能接受吗？</p>
+    </div>
+  </section>
+
+  <footer>需求先于参数 · 实测先于宣传 · 售后先于价格</footer>
+</div>
+</body>
+</html>
