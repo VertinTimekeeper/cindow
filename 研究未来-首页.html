@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>研究未来 · 十年作战系统</title>
+<style>
+  :root{
+    --bg:#f4f4f6;--surface:#fff;--surface-muted:#f7f7f8;
+    --text:#171717;--text-muted:#52525b;--border:rgba(23,23,23,.10);
+    --brand:#4b3fe3;--brand-soft:#eef0ff;--radius:8px;--radius-card:14px;
+    --shadow:0 1px 2px rgba(23,23,23,.04),0 8px 24px rgba(23,23,23,.04);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1000px;margin:0 auto;padding:48px 20px 80px;}
+  .hero{margin-bottom:36px;}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--brand);font-weight:500;margin:0 0 10px;}
+  h1{font-size:32px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:0 0 12px;}
+  .lead{font-size:15px;color:var(--text-muted);max-width:640px;margin:0;}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0 36px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);}
+  .stat b{display:block;font-size:22px;font-weight:600;line-height:1.2;}
+  .stat span{font-size:12px;color:var(--text-muted);}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  a.card{
+    display:block;text-decoration:none;color:inherit;background:var(--surface);
+    border:1px solid var(--border);border-radius:var(--radius-card);padding:24px;
+    box-shadow:var(--shadow);transition:border-color .15s ease,transform .15s ease;
+  }
+  a.card:hover{border-color:var(--brand);transform:translateY(-2px);}
+  .num{font-size:12px;color:var(--brand);font-weight:600;letter-spacing:.08em;}
+  .card h2{font-size:17px;font-weight:600;margin:8px 0 8px;}
+  .card p{font-size:13px;color:var(--text-muted);margin:0 0 14px;min-height:42px;}
+  .go{font-size:13px;color:var(--brand);font-weight:500;}
+  .section{margin-top:44px;}
+  .section h3{font-size:16px;font-weight:600;margin:0 0 14px;}
+  .steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .step{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;}
+  .step b{display:block;font-size:13px;margin-bottom:2px;}
+  .step span{font-size:12px;color:var(--text-muted);}
+  .quote{
+    margin-top:40px;background:var(--brand-soft);border-radius:var(--radius-card);
+    padding:22px 24px;font-size:15px;line-height:1.8;
+  }
+  .quote em{font-style:normal;color:var(--brand);font-weight:600;}
+  footer{text-align:center;color:var(--text-muted);font-size:12px;margin-top:40px;}
+  @media (max-width:720px){
+    .wrap{padding:32px 16px 60px;}
+    h1{font-size:26px;}
+    .stats{grid-template-columns:1fr 1fr;}
+    .grid{grid-template-columns:1fr;}
+    .steps{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="kicker">RESEARCH THE FUTURE</p>
+    <h1>研究未来 · 十年作战系统</h1>
+    <p class="lead">给二本数学大一学生的一套完整工具：不预测未来，只购买选择权。战略、执行、参考、判断力，四件套联动。</p>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><b>26</b><span>章战略长文</span></div>
+    <div class="stat"><b>375</b><span>项可执行任务</span></div>
+    <div class="stat"><b>85</b><span>张知识卡片</span></div>
+    <div class="stat"><b>4</b><span>个决策工具</span></div>
+  </section>
+
+  <section class="grid">
+    <a class="card" href="未来十年作战手册.md">
+      <div class="num">01 · 战略</div>
+      <h2>未来十年作战手册</h2>
+      <p>考研、竞赛、出国、就业、投资、医保，逐周计划与书单，把十年拆成今天能做的一件事。</p>
+      <div class="go">打开手册 →</div>
+    </a>
+    <a class="card" href="未来十年作战仪表盘.html">
+      <div class="num">02 · 执行</div>
+      <h2>未来十年作战仪表盘</h2>
+      <p>375 项任务，13 个类别，今日聚焦、本月排期、每周习惯、进度环，勾选即保存。</p>
+      <div class="go">打开仪表盘 →</div>
+    </a>
+    <a class="card" href="研究未来知识库.html">
+      <div class="num">03 · 参考</div>
+      <h2>研究未来知识库</h2>
+      <p>数学概念、学习方法、书单、信息源、投资与医保常识，输入关键词即时检索。</p>
+      <div class="go">打开知识库 →</div>
+    </a>
+    <a class="card" href="预知未来训练器.html">
+      <div class="num">04 · 判断力</div>
+      <h2>预知未来训练器</h2>
+      <p>贝叶斯更新、期望值、复利模拟、Brier 校准，把“感觉会怎样”变成可测量的准确率。</p>
+      <div class="go">打开训练器 →</div>
+    </a>
+  </section>
+
+  <section class="section">
+    <h3>四步使用法</h3>
+    <div class="steps">
+      <div class="step"><b>第一步 · 读总纲</b><span>手册第一章，先把数学、英语、编程、复盘四件地基立起来。</span></div>
+      <div class="step"><b>第二步 · 勾计划</b><span>仪表盘里完成 90 天启动计划，再按学期推进任务。</span></div>
+      <div class="step"><b>第三步 · 查概念</b><span>遇到不懂的定理、书、信息源，去知识库搜一张卡。</span></div>
+      <div class="step"><b>第四步 · 记判断</b><span>每周在训练器写一条概率预测，半年后看 Brier 分数。</span></div>
+    </div>
+  </section>
+
+  <section class="quote">
+    <em>你无法预知未来。</em>但你可以让未来对你更友好：数学决定上限，英语决定信息质量，编程决定变现速度，复盘决定你能不能在十年里持续变准。
+  </section>
+
+  <footer>研究未来 · 战略 + 执行 + 参考 + 判断力</footer>
+</div>
+</body>
+</html>
