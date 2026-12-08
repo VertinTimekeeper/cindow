@@ -47,7 +47,7 @@ storage/          运行时媒体目录（已 gitignore）
 
 ## 已知限制
 
-- 创作中心主表单仍走整文件 multipart 上传，文件会整体读入内存；大文件建议走 `/studio/upload/chunked` 分片上传（8MB 分片、断点续传）。
+- 创作中心主表单已改为 8MB 分片上传（`/api/upload/chunk` + `/api/upload/complete`，支持断点续传），整文件 multipart 上传入口已下线。
 - 转码由独立 worker 异步执行，需要常驻 `npm run worker:transcode`；不启动时稿件停在 `processing`。
 - 媒体文件存在本地磁盘，多机部署前必须换对象存储。
 - 登录已是两步（密码 + TOTP），公开注册已关闭（`/api/auth/register` 固定返回 404），账号由管理员执行 `scripts/admin-recover-user.ts` 创建或恢复。

@@ -57,9 +57,6 @@ export default async function StudioPage() {
           <a href="#upload-form" className={buttonClass("primary", "sm")}>
             投稿
           </a>
-          <Link href="/studio/upload/chunked" className={buttonClass("secondary", "sm")}>
-            分片上传
-          </Link>
           <Link
             href="/"
             className="inline-flex min-h-11 items-center text-xs text-muted transition hover:text-accent"
@@ -107,16 +104,11 @@ export default async function StudioPage() {
             <div className="mt-3">
               <EmptyState
                 title="还没有投过稿"
-                hint="在上方表单选择视频文件、填好标题即可投稿；大文件可以直接走分片上传，断网可续传。"
+                hint="在上方表单选择视频文件、填好标题即可投稿；上传按 8MB 分片，断网后重新选择同一文件可续传。"
                 action={
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <a href="#upload-form" className={buttonClass("primary", "md")}>
-                      投稿
-                    </a>
-                    <Link href="/studio/upload/chunked" className={buttonClass("secondary", "md")}>
-                      分片上传
-                    </Link>
-                  </div>
+                  <a href="#upload-form" className={buttonClass("primary", "md")}>
+                    投稿
+                  </a>
                 }
               />
             </div>

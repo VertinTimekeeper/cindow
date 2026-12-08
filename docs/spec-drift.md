@@ -3,6 +3,8 @@
 > 只读核对：未改任何代码、schema、迁移、`docs/build-checklist.md`，也未执行任何 git 写操作。
 > 基准：`docs/decisions.md`（台账）第 1 节 + `docs/build-checklist.md` 勾选状态；对照 `src/`、`prisma/`、`scripts/`、`deploy/`、根目录 `Caddyfile`/`Dockerfile`/`package.json`。
 > 方法：逐文件静态阅读确认，未起数据库、未跑迁移、未跑构建（因此没有 SQL 输出类证据；所有结论都给出 `文件:行`）。
+>
+> **修复进度（2026-12-08）**：A3（`videos` CHECK 迁移）、A4（chunk 0 剩余空间闸）、A5（120 分钟时长闸）、A6（主表单分片上传 + 下线整文件路由）、B6（D3 前端分片）已落地；下列原文保留为当时的核对记录。
 
 ## 0. 摘要
 
@@ -28,7 +30,7 @@
 
 **A5** ｜台账：单文件时长上限 120 分钟，浏览器→Route Handler→ffprobe 三道闸（`docs/decisions.md:31,68`）｜代码：只有 2GB 大小闸（`src/app/api/upload/chunk/route.ts:15,74-76`、`src/app/api/upload/complete/route.ts:18,82-84`、`src/components/upload/ChunkedUploader.tsx:11,432`），全链路**无任何时长校验**；worker 的 120 分钟是"总处理时长"不是片长（`src/server/media/transcodeQueue.ts:18`）｜缺失｜必须改代码｜最小改法：`complete` 合并后用 `probeDurationMs` 取时长，`> 7200s` 删原片、置 `rejected` 并返 422；前端预检可选。｜证据：`src/server/media/transcodeQueue.ts:259`（只取时长用于展示，不做闸）。
 
-**A6** ｜台账：上传只用 `POST /api/upload/chunk` + `POST /api/upload/complete`，不设 `/init`（`docs/decisions.md:31,68`）｜代码：另有一条整文件入口 `POST /api/videos/upload`（multipart），把最多 2GB 直接 `file.arrayBuffer()` 读进内存，且**绕过** 85% 磁盘闸、单用户 3 个并发上限与 2GB staging 配额（`src/app/api/videos/upload/route.ts:14,59,113`）｜命名不符 + 行为风险｜必须改代码｜最小改法：把 `/studio` 主表单切到 `ChunkedUploader` 后下线该路由（或临时给它补同一套 85%/配额/流式落盘）。｜证据：`src/app/api/videos/upload/route.ts:14,113`；主表单仍在用它：`src/app/studio/page.tsx:14,95`。
+**A6** ｜台账：上传只用 `POST /api/upload/chunk` + `POST /api/upload/complete`，不设 `/init`（`docs/decisions.md:31,68`）｜代码（2026-12-08 已修复）：`/studio` 主表单 `UploadForm` 已改为 8MB 分片上传，保留标题/简介/分区/标签与断点续传；整文件入口 `src/app/api/videos/upload/route.ts` 已删除，不再有绕过磁盘闸/配额的内存上传路径｜已修复｜不需要再改代码｜证据：`src/components/UploadForm.tsx:327`、`src/components/upload/chunk.ts`、`src/app/api/upload/complete/route.ts:46`。
 
 **A7** ｜台账：磁盘 75% 告警（`docs/decisions.md:31`）｜代码：`WARN_PCT=85`，85% 才告警；90% 另外写 `UPLOADS_REJECTED` 标记（`scripts/disk-alert.sh:13-14,44-56`）｜数值不符｜需产品方裁决（75% 预警是否仍要保留）｜最小改法：要保留就把 `WARN_PCT` 默认值改 75；不要就把台账 75% 改为 85%。｜证据：`scripts/disk-alert.sh:13-14`。
 
@@ -92,7 +94,7 @@
 
 **B5** ｜清单：`[ ] C17 自助改密与登录设备列表`（:99）｜代码：改密接口已实现并删全部会话（`src/app/api/settings/password/route.ts:49-55`）；"设备列表"仍未做｜已实现未勾（部分）｜只需改文档｜把 C17 拆成"改密（已完成）"与"设备列表（待做）"，只勾前者。｜证据：`src/app/api/settings/password/route.ts:49-55`。
 
-**B6** ｜清单：`[ ] D3 前端改用分片上传`，写"分片接口无调用方"（:106）｜代码：已有 `/studio/upload/chunked` 页并调用 `ChunkedUploader`（`src/app/studio/upload/chunked/page.tsx:4,35`），但 `/studio` 主表单仍走旧 `/api/videos/upload`（`src/app/studio/page.tsx:14,95`）｜已实现未勾（部分）｜只需改文档｜把描述改为"分片页已存在，主创作页仍用整文件表单"，保持未勾或标 🔄。｜证据：同上。
+**B6** ｜清单：`[ ] D3 前端改用分片上传`，写"分片接口无调用方"（:106）｜代码（2026-12-08 已修复）：`/studio` 主表单已改用 `/api/upload/chunk` + `/api/upload/complete`（8MB 分片、断点续传、完整元数据）；`/studio/upload/chunked` 保留为独立工具页｜已实现｜只需改文档｜把 D3 勾上，依据写 `UploadForm.tsx` 与 `src/components/upload/chunk.ts`。｜证据：`src/components/UploadForm.tsx:327`、`src/app/studio/page.tsx:94`。
 
 **B7** ｜清单：`[ ] D5 异步 worker 消费队列`（:108）｜代码：`TranscodeJob` + `enqueueTranscode` + `scripts/transcode-worker.ts` 已完整落地（`package.json:13`）——**但部署没启动它（见 A23）**｜已实现未勾｜只需改文档｜勾选 D5，另开一条记录"生产 compose 未接线"（即 A23）。｜证据：`src/server/media/transcodeQueue.ts:42-58`、`scripts/transcode-worker.ts:21-59`。
 

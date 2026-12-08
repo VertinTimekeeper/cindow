@@ -6,19 +6,23 @@ import { Button } from "@/components/ui/Button";
 import { InlineNotice } from "@/components/ui/InlineNotice";
 import { MAX_VIDEO_DURATION_SEC, formatDuration } from "@/server/media/limits";
 import { UploadProgress } from "./UploadProgress";
+import {
+  CHUNK_BYTES,
+  ChunkError,
+  MAX_FILE_BYTES,
+  clearResume,
+  isRetryable,
+  probeUploadStatus,
+  readResume,
+  writeResume,
+} from "./chunk";
 
-/** 与 /api/upload/chunk 的 MAX_CHUNK_BYTES 保持一致 */
-const CHUNK_BYTES = 8 * 1024 * 1024;
-const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_RETRY = 3;
 /** 转码进度轮询：2.5s 起步，连续两次没变化就放宽，最多 8s */
 const POLL_BASE_MS = 2500;
 const POLL_MAX_MS = 8000;
 /** 连续网络错误到第 5 次放弃轮询，回退成静态文案 */
 const POLL_MAX_FAILURES = 5;
-/** 断点续传记录：按「文件名 + 大小 + 修改时间」指纹存在 localStorage */
-const RESUME_PREFIX = "cindow.upload.v1.";
-const RESUME_TTL_MS = 24 * 60 * 60 * 1000;
 
 type Phase = "idle" | "uploading" | "transcoding" | "failed" | "done";
 type JobStatus = "pending" | "processing" | "done" | "failed";
@@ -39,13 +43,6 @@ type Session = {
   bytesAtStart: number;
 };
 
-type ResumeRecord = {
-  uploadId: string;
-  totalChunks: number;
-  fileSize: number;
-  savedAt: number;
-};
-
 type ResumeProbe = {
   uploadId: string;
   totalChunks: number;
@@ -53,17 +50,6 @@ type ResumeProbe = {
   receivedBytes: number;
   received: number;
 };
-
-class ChunkError extends Error {
-  status: number;
-  retryable: boolean;
-
-  constructor(message: string, status: number, retryable: boolean) {
-    super(message);
-    this.status = status;
-    this.retryable = retryable;
-  }
-}
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
@@ -86,63 +72,6 @@ function messageOf(xhr: XMLHttpRequest, fallback: string): string {
   } catch {
     return fallback;
   }
-}
-
-function isRetryable(status: number): boolean {
-  // 网络中断 / 超时可重试；4xx 是请求本身的问题，重试也没用；507 空间不足、429 配额也不重试
-  if (status === 0 || status === 408 || status === 425) return true;
-  if (status === 507 || status === 429) return false;
-  return status >= 500;
-}
-
-/** 断点续传的指纹：同一文件重新选择时能对上，改名/改内容即视为新文件 */
-function fingerprintOf(file: File): string {
-  return `${file.name}:${file.size}:${file.lastModified}`;
-}
-
-function readResume(file: File): ResumeRecord | null {
-  try {
-    const raw = localStorage.getItem(RESUME_PREFIX + fingerprintOf(file));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ResumeRecord>;
-    if (
-      typeof parsed.uploadId !== "string" ||
-      typeof parsed.totalChunks !== "number" ||
-      typeof parsed.fileSize !== "number" ||
-      typeof parsed.savedAt !== "number"
-    ) {
-      return null;
-    }
-    if (parsed.fileSize !== file.size) return null;
-    if (Date.now() - parsed.savedAt > RESUME_TTL_MS) {
-      localStorage.removeItem(RESUME_PREFIX + fingerprintOf(file));
-      return null;
-    }
-    return parsed as ResumeRecord;
-  } catch {
-    // 隐私模式或存储被禁用：没有续传记录也能正常从头传
-    return null;
-  }
-}
-
-function writeResume(file: File, record: ResumeRecord) {
-  try {
-    localStorage.setItem(RESUME_PREFIX + fingerprintOf(file), JSON.stringify(record));
-  } catch {
-    // 同上，写不进去就退化成「不能跨刷新续传」
-  }
-}
-
-function clearResume(file: File) {
-  try {
-    localStorage.removeItem(RESUME_PREFIX + fingerprintOf(file));
-  } catch {
-    // 忽略
-  }
-}
-
-function isChunkIndex(value: unknown, total: number): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < total;
 }
 
 /** 浏览器侧时长预检：读本地文件元数据，不需要上传；读不出时长时返回 null，交给服务端兜底 */
@@ -406,36 +335,23 @@ export function ChunkedUploader() {
     const total = Math.ceil(picked.size / CHUNK_BYTES);
     if (record.totalChunks !== total) return;
 
-    const params = new URLSearchParams({
-      uploadId: record.uploadId,
-      totalChunks: String(total),
-      fileSize: String(picked.size),
-    });
-    try {
-      const response = await fetch(`/api/upload/status?${params}`, { cache: "no-store" });
-      if (token !== pickTokenRef.current || !response.ok) return;
-      const data = await response.json().catch(() => null);
-      const missing: unknown = data?.missing;
-      const receivedCount = Array.isArray(data?.received) ? data.received.length : 0;
-      if (!Array.isArray(missing) || receivedCount === 0) return;
+    const found = await probeUploadStatus(picked, record.uploadId);
+    if (token !== pickTokenRef.current || !found) return;
 
-      const probe: ResumeProbe = {
-        uploadId: record.uploadId,
-        totalChunks: total,
-        missing: missing.filter((value: unknown): value is number => isChunkIndex(value, total)),
-        receivedBytes: typeof data.receivedBytes === "number" ? data.receivedBytes : 0,
-        received: receivedCount,
-      };
-      resumeRef.current = probe;
-      setResumeProbe(probe);
-      setNotice(
-        probe.missing.length === 0
-          ? `服务端已收齐全部 ${total} 片，点「开始上传」会直接合并并进入转码队列。`
-          : `发现上次未完成的上传：服务端已有 ${receivedCount}/${total} 片，点「开始上传」只补缺失的 ${probe.missing.length} 片。`,
-      );
-    } catch {
-      // 查不到就当没有续传记录，从头传
-    }
+    const probe: ResumeProbe = {
+      uploadId: record.uploadId,
+      totalChunks: total,
+      missing: found.missing,
+      receivedBytes: found.receivedBytes,
+      received: found.received,
+    };
+    resumeRef.current = probe;
+    setResumeProbe(probe);
+    setNotice(
+      probe.missing.length === 0
+        ? `服务端已收齐全部 ${total} 片，点「开始上传」会直接合并并进入转码队列。`
+        : `发现上次未完成的上传：服务端已有 ${found.received}/${total} 片，点「开始上传」只补缺失的 ${probe.missing.length} 片。`,
+    );
   }
 
   /** 单片上传：XHR 才能拿到上传字节进度，fetch 拿不到 */
@@ -634,26 +550,12 @@ export function ChunkedUploader() {
     let resumed = false;
 
     if (candidate && candidate.totalChunks === total) {
-      const params = new URLSearchParams({
-        uploadId: candidate.uploadId,
-        totalChunks: String(total),
-        fileSize: String(picked.size),
-      });
-      try {
-        const response = await fetch(`/api/upload/status?${params}`, { cache: "no-store" });
-        if (response.ok) {
-          const data = await response.json().catch(() => null);
-          const missing: unknown = data?.missing;
-          const receivedCount = Array.isArray(data?.received) ? data.received.length : 0;
-          if (Array.isArray(missing) && receivedCount > 0) {
-            uploadId = candidate.uploadId;
-            remaining = missing.filter((value: unknown): value is number => isChunkIndex(value, total));
-            sentBytes = typeof data.receivedBytes === "number" ? data.receivedBytes : 0;
-            resumed = true;
-          }
-        }
-      } catch {
-        // 查不到就按新上传处理
+      const found = await probeUploadStatus(picked, candidate.uploadId);
+      if (found) {
+        uploadId = candidate.uploadId;
+        remaining = found.missing;
+        sentBytes = found.receivedBytes;
+        resumed = true;
       }
       resumeRef.current = null;
       if (cancelledRef.current) return;

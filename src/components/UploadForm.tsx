@@ -4,6 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { apiErrorMessage } from "@/lib/errors";
+import {
+  CHUNK_BYTES,
+  ChunkError,
+  MAX_FILE_BYTES,
+  clearResume,
+  isRetryable,
+  probeUploadStatus,
+  readResume,
+  writeResume,
+} from "./upload/chunk";
 
 type Category = { id: string; name: string };
 
@@ -22,6 +32,51 @@ const POLL_BASE_MS = 2500;
 const POLL_MAX_MS = 10000;
 /** 连续网络错误到第 5 次就停止轮询，回退成状态文案 */
 const POLL_MAX_FAILURES = 5;
+/** 单片失败最多重试 3 次；4xx 与 507/429 不重试 */
+const MAX_RETRY = 3;
+
+/** 单片上传：XHR 才能拿到上传字节进度，fetch 拿不到 */
+function sendChunk(
+  file: File,
+  uploadId: string,
+  totalChunks: number,
+  index: number,
+  onLoaded: (loaded: number) => void,
+): Promise<void> {
+  const start = index * CHUNK_BYTES;
+  const end = Math.min(file.size, start + CHUNK_BYTES);
+  const blob = file.slice(start, end);
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload/chunk");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("X-Upload-Id", uploadId);
+    xhr.setRequestHeader("X-Chunk-Index", String(index));
+    // 服务端按 ceil(fileSize / 8MB) 校验这个值，不能自己取整
+    xhr.setRequestHeader("X-Total-Chunks", String(totalChunks));
+    xhr.setRequestHeader("X-File-Size", String(file.size));
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onLoaded(event.loaded);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+        return;
+      }
+      let message = `第 ${index + 1} 片上传失败（HTTP ${xhr.status}）`;
+      try {
+        message = apiErrorMessage(JSON.parse(xhr.responseText), message);
+      } catch {
+        // 响应不是 JSON：保留默认文案
+      }
+      reject(new ChunkError(message, xhr.status, isRetryable(xhr.status)));
+    };
+    xhr.onerror = () => reject(new ChunkError("网络中断，分片没有送达", 0, true));
+    xhr.send(blob);
+  });
+}
 
 function readPending(): string | null {
   try {
@@ -269,7 +324,7 @@ export function UploadForm({ categories }: { categories: Category[] }) {
     }
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file) {
       setMessage("请先选择视频文件");
@@ -277,13 +332,18 @@ export function UploadForm({ categories }: { categories: Category[] }) {
       setFailureSource("upload");
       return;
     }
-
-    const form = new FormData();
-    form.append("file", file);
-    form.append("title", title);
-    form.append("description", description);
-    form.append("categoryId", categoryId);
-    form.append("tags", tags);
+    if (file.size <= 0) {
+      setMessage("文件是空的");
+      setPhase("error");
+      setFailureSource("upload");
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setMessage("单文件上限 2GB");
+      setPhase("error");
+      setFailureSource("upload");
+      return;
+    }
 
     setPhase("uploading");
     setUploadProgress(0);
@@ -293,53 +353,103 @@ export function UploadForm({ categories }: { categories: Category[] }) {
     setCreatedId(null);
     setFailureSource("upload");
 
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/videos/upload");
+    const totalChunks = Math.ceil(file.size / CHUNK_BYTES);
+    let uploadId = crypto.randomUUID();
+    let remaining = Array.from({ length: totalChunks }, (_, index) => index);
+    let sentBytes = 0;
 
-    xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable) return;
-      setUploadProgress(Math.round((event.loaded / event.total) * 100));
-    };
+    // 同一个文件在 24 小时内重新提交：先问服务端已收到哪些分片，只补缺失的
+    const record = readResume(file);
+    if (record && record.totalChunks === totalChunks) {
+      const found = await probeUploadStatus(file, record.uploadId);
+      if (found) {
+        uploadId = record.uploadId;
+        remaining = found.missing;
+        sentBytes = found.receivedBytes;
+      }
+    }
+    writeResume(file, { uploadId, totalChunks, fileSize: file.size, savedAt: Date.now() });
+    setUploadProgress(Math.min(100, (sentBytes / file.size) * 100));
 
-    xhr.onload = () => {
-      try {
-        const data = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300) {
-          const videoId = data.video?.id as string | undefined;
-          if (!videoId) {
-            setPhase("error");
-            setFailureSource("upload");
-            setMessage("服务端没有返回视频 id");
-            return;
+    // complete 失败时服务端会清理暂存分片，这个 uploadId 不能再续传
+    let completing = false;
+    try {
+      while (remaining.length > 0) {
+        const index = remaining[0];
+        let attempt = 0;
+        for (;;) {
+          try {
+            await sendChunk(file, uploadId, totalChunks, index, (loaded) => {
+              const done = sentBytes + Math.min(loaded, CHUNK_BYTES);
+              setUploadProgress(Math.min(100, (done / file.size) * 100));
+            });
+            break;
+          } catch (chunkError) {
+            const failure = chunkError as ChunkError;
+            attempt += 1;
+            if (failure.retryable && attempt < MAX_RETRY) {
+              // 退避 0.8s / 1.6s，等网络缓过来；不用定时器伪造进度
+              await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+              continue;
+            }
+            throw failure;
           }
-          // 交付成功 ≠ 已发布：先进入转码态，等 worker 真正完成
-          setCreatedId(videoId);
-          setPhase("transcoding");
-          setJob({
-            status: typeof data.job?.status === "string" ? data.job.status : "pending",
-            progress: null,
-            attempts: 0,
-            error: null,
-          });
-          setMessage("上传完成，已进入转码队列…");
-          localStorage.setItem(PENDING_KEY, JSON.stringify({ videoId, at: Date.now() }));
-        } else {
-          setPhase("error");
-          setFailureSource("upload");
-          setMessage(apiErrorMessage(data, "投稿失败"));
         }
-      } catch {
+
+        remaining.shift();
+        sentBytes += Math.min(CHUNK_BYTES, file.size - index * CHUNK_BYTES);
+        setUploadProgress(Math.min(100, (sentBytes / file.size) * 100));
+        // 每成功一片刷新一次时间戳，避免长上传超过 24 小时窗口
+        writeResume(file, { uploadId, totalChunks, fileSize: file.size, savedAt: Date.now() });
+      }
+
+      completing = true;
+      const response = await fetch("/api/upload/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId,
+          totalChunks,
+          fileSize: file.size,
+          filename: file.name,
+          title,
+          description,
+          categoryId,
+          tags,
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(apiErrorMessage(data, "合并分片失败，请重试"));
+      }
+
+      const videoId = data?.video?.id as string | undefined;
+      // 合并已完成，续传记录没有意义
+      clearResume(file);
+      if (!videoId) {
         setPhase("error");
         setFailureSource("upload");
-        setMessage("服务端返回异常");
+        setMessage("服务端没有返回视频 id");
+        return;
       }
-    };
-    xhr.onerror = () => {
+
+      // 交付成功 ≠ 已发布：先进入转码态，等 worker 真正完成
+      setCreatedId(videoId);
+      setPhase("transcoding");
+      setJob({
+        status: typeof data?.job?.status === "string" ? data.job.status : "pending",
+        progress: null,
+        attempts: 0,
+        error: null,
+      });
+      setMessage("上传完成，已进入转码队列…");
+      localStorage.setItem(PENDING_KEY, JSON.stringify({ videoId, at: Date.now() }));
+    } catch (error) {
+      if (completing) clearResume(file);
       setPhase("error");
       setFailureSource("upload");
-      setMessage("网络中断，请重试");
-    };
-    xhr.send(form);
+      setMessage(error instanceof Error && error.message ? error.message : "上传失败，请重试");
+    }
   }
 
   const busy = phase === "uploading" || phase === "transcoding";
@@ -377,7 +487,7 @@ export function UploadForm({ categories }: { categories: Category[] }) {
         />
         <span className="text-sm text-ink-soft">{file ? file.name : "点击选择视频文件"}</span>
         <span className="text-xs text-faint">
-          {file ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : "支持 mp4 / webm / mov，单文件上限 2GB"}
+          {file ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : "支持 mp4 / webm / mov，8MB 分片上传，单文件上限 2GB"}
         </span>
       </label>
 

@@ -33,9 +33,9 @@
 - 当前保守做法：严格以 `done` 为唯一判定；拿不到进度时只显示状态文案，不显示百分比，也不显示「已发布」。
 - 需要裁决：是否需要「转码完成但审核中」这一中间态；若需要，应新增状态而不是复用 `processing`。
 
-## 6. 单次上传的实际大小上限（实测发现）
+## 6. 单次上传的实际大小上限（已消解）
 
-- 现状：接口层声明单文件上限 2GB，但 Next 16 在存在 middleware/proxy 时默认只放行 **10MB** 请求体（`experimental.proxyClientMaxBodySize`，默认 10485760）。实测 11MB 与 15MB 的单次 multipart 上传在进入 Route Handler 前就返回 `400 上传内容解析失败`；8MB 分片路径不受影响。
-- 当前保守做法：不改全局 proxy 上限（避免为单条路径放大所有请求的内存缓冲），单次上传实际可用上限约 10MB；更大的文件应走 `/studio/upload/chunked` 分片路径。
-- 需要裁决：是提高 `proxyClientMaxBodySize`（要同时评估 VPS 内存），还是把投稿表单直接改成引导大文件使用分片上传，或彻底下线单次上传路径。
+- 背景：接口层声明单文件上限 2GB，但 Next 16 在存在 middleware/proxy 时默认只放行 **10MB** 请求体（`experimental.proxyClientMaxBodySize`，默认 10485760）。此前 11MB 与 15MB 的整文件 multipart 上传会在进入 Route Handler 前返回 `400 上传内容解析失败`。
+- 现状：投稿主表单已改为 8MB 分片上传，单片请求体远低于 10MB 限制；整文件入口 `/api/videos/upload` 已删除，因此不需要调整全局 `proxyClientMaxBodySize`。
+- 无需再裁决；`/studio/upload/chunked` 仍保留为独立的分片工具页。
 
