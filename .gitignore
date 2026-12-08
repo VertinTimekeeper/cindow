@@ -23,8 +23,9 @@ storage/
 !storage/.gitkeep
 
 # 媒体目录与备份产物（体积大且含隐私，不入库）
-media/
-backup/
+# 只忽略仓库根目录下的 media/，不要误伤 src/server/media 这类源码目录
+/media/
+/backup/
 *.dump
 
 # 测试与覆盖率产物
